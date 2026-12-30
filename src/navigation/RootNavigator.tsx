@@ -14,6 +14,7 @@ import { BudgetsScreen } from '../screens/expenses/BudgetsScreen';
 import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { RecurringScreen } from '../screens/expenses/RecurringScreen';
 import { HistoryScreen } from '../screens/history/HistoryScreen';
+import { InvestmentsScreen } from '../screens/investments/InvestmentsScreen';
 import { LentScreen } from '../screens/lent/LentScreen';
 import { MoreScreen } from '../screens/more/MoreScreen';
 import { NetWorthScreen } from '../screens/networth/NetWorthScreen';
@@ -24,6 +25,7 @@ import { ReportsScreen } from '../screens/reports/ReportsScreen';
 import { SalaryScreen } from '../screens/salary/SalaryScreen';
 import { SavingsGoalsScreen } from '../screens/savings/SavingsGoalsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
+import { SharedLedgerScreen } from '../screens/shared/SharedLedgerScreen';
 import { SplitExpensesScreen } from '../screens/splits/SplitExpensesScreen';
 import { useAuthStore } from '../store/authStore';
 import { useTheme } from '../theme/ThemeContext';
@@ -75,6 +77,8 @@ export const RootNavigator: React.FC = () => {
           <MainStack.Screen name="Tabs" component={MainTabs} options={{ headerShown: false }} />
           <MainStack.Screen name="Salary" component={SalaryScreen} options={{ title: 'Salary Management' }} />
           <MainStack.Screen name="SavingsGoals" component={SavingsGoalsScreen} options={{ title: 'Savings Goals' }} />
+          <MainStack.Screen name="Investments" component={InvestmentsScreen} options={{ title: 'Investments & SIPs' }} />
+          <MainStack.Screen name="SharedLedger" component={SharedLedgerScreen} options={{ title: 'Family Shared Ledger' }} />
           <MainStack.Screen name="NetWorth" component={NetWorthScreen} options={{ title: 'Net Worth & Debt Payoff' }} />
           <MainStack.Screen name="SplitExpenses" component={SplitExpensesScreen} options={{ title: 'Split Expenses' }} />
           <MainStack.Screen name="Drafts" component={DraftsScreen} options={{ title: 'Transaction Auto-Drafts' }} />

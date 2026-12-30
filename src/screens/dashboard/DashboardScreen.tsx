@@ -19,7 +19,7 @@ const PERIODS = [
   { key: 'this_year', label: 'This Year' },
 ] as const;
 
-export const DashboardScreen: React.FC = () => {
+export const DashboardScreen: React.FC<{ navigation?: any }> = ({ navigation }) => {
   const { colors } = useTheme();
   const { currencyCode, currencySymbol, timezone } = useSettingsStore();
   const [period, setPeriod] = useState<string>('this_month');
@@ -27,6 +27,11 @@ export const DashboardScreen: React.FC = () => {
   const { data, isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ['dashboard-summary', period],
     queryFn: async () => (await apiClient.get(`/dashboard/summary?period=${period}`)).data,
+  });
+
+  const forecastQ = useQuery({
+    queryKey: ['cashflow-forecast'],
+    queryFn: async () => (await apiClient.get('/dashboard/cashflow-forecast')).data,
   });
 
   if (isLoading) return <LoadingState message="Loading financial dashboard..." />;
@@ -48,6 +53,7 @@ export const DashboardScreen: React.FC = () => {
   }));
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
@@ -76,6 +82,11 @@ export const DashboardScreen: React.FC = () => {
         <Text style={styles.heroValue}>
           {formatCurrency(m.remainingSalaryBalance, currencyCode, currencySymbol)}
         </Text>
+        {!!forecastQ.data && (
+          <Text style={styles.heroSub}>
+            Safe-to-Spend Today: {formatCurrency(forecastQ.data.safeToSpendToday, currencyCode, currencySymbol)} ({forecastQ.data.daysRemaining}d left)
+          </Text>
+        )}
         <View style={styles.heroSubRow}>
           <Text style={styles.heroSub}>
             Salary: {formatCurrency(m.currentMonthSalary, currencyCode, currencySymbol)}
@@ -148,6 +159,14 @@ export const DashboardScreen: React.FC = () => {
         )}
       </AppCard>
     </ScrollView>
+    {navigation && (
+      <TouchableOpacity
+        onPress={() => navigation.navigate('Expenses')}
+        style={[styles.fab, { backgroundColor: colors.primary }]}>
+        <Text style={styles.fabText}>+</Text>
+      </TouchableOpacity>
+    )}
+    </View>
   );
 };
 
@@ -177,4 +196,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+  },
+  fabText: { color: '#FFFFFF', fontSize: 28, fontWeight: '700', lineHeight: 30 },
 });

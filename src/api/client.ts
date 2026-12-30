@@ -6,13 +6,14 @@ import { enqueueMutation, getOfflineQueue, incrementRetryCount, removeQueuedMuta
 
 const BASE_URL =
   ((globalThis as { process?: { env?: Record<string, string> } }).process?.env?.API_BASE_URL) ||
-  'http://localhost:3456/api/v1';
+  'https://57c7-2405-201-e031-40be-7553-d90-1f4-2201.ngrok-free.app/api/v1';
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true',
   },
 });
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, FlatList, Modal, StyleSheet, Text, View } from 'react-native';
+import Share from 'react-native-share';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
@@ -79,12 +80,27 @@ export const LentScreen: React.FC = () => {
               </Text>
             </View>
             {Number(item.remainingBalance) > 0 && (
-              <AppButton
-                title="Record Collection"
-                variant="outline"
-                onPress={() => setCollectId(item.id)}
-                style={{ marginTop: Spacing.sm }}
-              />
+              <View style={styles.actions}>
+                <AppButton
+                  title="Record Collection"
+                  variant="outline"
+                  onPress={() => setCollectId(item.id)}
+                  style={{ flex: 1, marginTop: Spacing.sm }}
+                />
+                <AppButton
+                  title="Share"
+                  variant="secondary"
+                  onPress={async () => {
+                    try {
+                      const res = await apiClient.get(`/lent/${item.id}/share-summary`);
+                      await Share.open({ message: res.data.shareText });
+                    } catch {
+                      // user cancelled share sheet
+                    }
+                  }}
+                  style={{ marginTop: Spacing.sm }}
+                />
+              </View>
             )}
           </AppCard>
         )}

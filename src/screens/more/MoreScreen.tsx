@@ -7,7 +7,9 @@ import { useTheme } from '../../theme/ThemeContext';
 const MORE_ITEMS = [
   { route: 'Salary', title: 'Salary Management', subtitle: 'Monthly salary, deductions, confirmation & bonuses' },
   { route: 'SavingsGoals', title: 'Savings Goals', subtitle: 'Emergency fund & target trackers' },
+  { route: 'Investments', title: 'Investments & SIPs', subtitle: 'Mutual funds, SIP, RD, FD portfolio' },
   { route: 'NetWorth', title: 'Net Worth & Payoff', subtitle: 'Assets vs debt & Snowball/Avalanche planner' },
+  { route: 'SharedLedger', title: 'Family Shared Ledger', subtitle: 'Co-manage household categories & budgets' },
   { route: 'SplitExpenses', title: 'Split Expenses', subtitle: 'Shared bills linked to Lent & Borrowed' },
   { route: 'Drafts', title: 'UPI / SMS Auto-Drafts', subtitle: 'Review & approve parsed transactions' },
   { route: 'Budgets', title: 'Monthly Budgets', subtitle: 'Overall & category limits + alerts' },
