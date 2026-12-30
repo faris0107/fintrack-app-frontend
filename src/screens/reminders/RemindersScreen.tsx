@@ -1,0 +1,76 @@
+import React from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '../../api/client';
+import { AppButton } from '../../components/ui/AppButton';
+import { AppCard } from '../../components/ui/AppCard';
+import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
+import { useSettingsStore } from '../../store/settingsStore';
+import { Spacing } from '../../theme/tokens';
+import { useTheme } from '../../theme/ThemeContext';
+import { formatLocalDateTime } from '../../utils/date';
+
+export const RemindersScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const qc = useQueryClient();
+  const timezone = useSettingsStore((s) => s.timezone);
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['reminders'],
+    queryFn: async () => (await apiClient.get('/reminders')).data,
+  });
+
+  const snoozeMutation = useMutation({
+    mutationFn: async (id: string) => (await apiClient.post(`/reminders/${id}/snooze`, { minutes: 60 })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['reminders'] }),
+  });
+
+  const completeMutation = useMutation({
+    mutationFn: async (id: string) => (await apiClient.post(`/reminders/${id}/complete`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['reminders'] }),
+  });
+
+  if (isLoading) return <LoadingState message="Loading reminders..." />;
+  if (isError) return <ErrorState message="Could not load reminders." onRetry={refetch} />;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
+      <FlatList
+        data={data ?? []}
+        keyExtractor={(item: any) => item.id}
+        ListEmptyComponent={
+          <EmptyState title="No Reminders" description="Scheduled reminders appear here." />
+        }
+        renderItem={({ item }: any) => (
+          <AppCard>
+            <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 15 }}>
+              {item.title}
+            </Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
+              {item.reminderType} • {formatLocalDateTime(item.scheduledAt, timezone)} • {item.status}
+            </Text>
+            {item.status === 'PENDING' && (
+              <View style={styles.actions}>
+                <AppButton
+                  title="Snooze 1h"
+                  variant="outline"
+                  onPress={() => snoozeMutation.mutate(item.id)}
+                  style={{ flex: 1 }}
+                />
+                <AppButton
+                  title="Complete"
+                  onPress={() => completeMutation.mutate(item.id)}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            )}
+          </AppCard>
+        )}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', gap: 8, marginTop: Spacing.sm },
+});

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "515171954091",
+    "project_id": "fintrack-fe26b",
+    "storage_bucket": "fintrack-fe26b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:515171954091:android:6b39319cb7b08588b2b6ee",
+        "android_client_info": {
+          "package_name": "com.fintrackmobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBvZ_ozC9_LBtF8QawWvv9H2mS7hGDrNvA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

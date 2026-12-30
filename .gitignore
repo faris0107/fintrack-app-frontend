@@ -1,0 +1,12 @@
+node_modules/
+.env
+android/app/build/
+android/build/
+android/.gradle/
+android/.cxx/
+android/**/.cxx/
+ios/Pods/
+ios/build/
+*.apk
+*.aab
+*.log
