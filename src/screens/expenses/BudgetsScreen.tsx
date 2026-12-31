@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -97,6 +98,16 @@ export const BudgetsScreen: React.FC = () => {
         <Text style={{ color: pctColor, fontWeight: '700', marginTop: 6 }}>
           {s.utilizationPercent}% used • Remaining: {formatCurrency(s.remaining, currencyCode, currencySymbol)}
         </Text>
+        {data.budget && (
+          <RecordActions
+            remove={{
+              endpoint: `/budgets/${data.budget.id}`,
+              title: 'Delete Budget',
+              message: "Delete this month's budget and its category limits? Your expenses are kept.",
+              label: 'Delete Budget',
+            }}
+          />
+        )}
       </AppCard>
 
       {(data.categories ?? []).map((cb: any) => (

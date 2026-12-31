@@ -5,6 +5,7 @@ import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
@@ -49,6 +50,16 @@ export const SharedLedgerScreen: React.FC = () => {
             <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
               With: {item.sharedWithEmail} • {item.permission} • {item.status}
             </Text>
+            {item.status !== 'REVOKED' && (
+              <RecordActions
+                remove={{
+                  endpoint: `/shared-ledger/${item.id}`,
+                  title: 'Stop Sharing',
+                  message: `Stop sharing "${item.title}" with ${item.sharedWithEmail}?`,
+                  label: 'Stop Sharing',
+                }}
+              />
+            )}
           </AppCard>
         )}
       />

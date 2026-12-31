@@ -5,6 +5,7 @@ import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -71,7 +72,7 @@ export const RemindersScreen: React.FC = () => {
             <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
               {item.reminderType} • {formatLocalDateTime(item.scheduledAt, timezone)} • {item.status}
             </Text>
-            {item.status === 'PENDING' && (
+            {['PENDING', 'SNOOZED', 'SENT'].includes(item.status) && (
               <View style={styles.actions}>
                 <AppButton
                   title="Snooze 1h"
@@ -86,6 +87,13 @@ export const RemindersScreen: React.FC = () => {
                 />
               </View>
             )}
+            <RecordActions
+              remove={{
+                endpoint: `/reminders/${item.id}`,
+                title: 'Delete Reminder',
+                message: `Delete "${item.title}"?`,
+              }}
+            />
           </AppCard>
         )}
       />

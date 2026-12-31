@@ -6,6 +6,7 @@ import { AppButton } from '../../components/ui/AppButton';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -13,7 +14,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { reportSaveError } from '../../utils/apiError';
 import { formatLocalDate } from '../../utils/date';
-import { dayToIso, localDay, optionalText } from '../../utils/forms';
+import { dayToIso, isoToDay, localDay, optionalText, validateReason } from '../../utils/forms';
 
 export const BorrowedScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -122,6 +123,36 @@ export const BorrowedScreen: React.FC = () => {
                 style={{ marginTop: Spacing.sm }}
               />
             )}
+            <RecordActions
+              edit={{
+                formTitle: 'Edit Borrowed Money',
+                endpoint: `/borrowed/${item.id}`,
+                fields: [
+                  { key: 'person', label: 'Borrowed From', type: 'text', maxLength: 120, initial: item.personName },
+                  { key: 'amount', label: 'Original Amount', type: 'amount', initial: String(item.originalAmount) },
+                  {
+                    key: 'due',
+                    label: 'Repayment Due',
+                    type: 'date',
+                    initial: isoToDay(item.expectedRepaymentDate),
+                  },
+                  { key: 'changeReason', label: 'Reason for Change', type: 'text', maxLength: 500 },
+                ],
+                validate: (v) => validateReason(v.changeReason),
+                toPayload: (v) => ({
+                  personName: v.person.trim(),
+                  originalAmount: Number(v.amount),
+                  expectedRepaymentDate:
+                    v.due === isoToDay(item.expectedRepaymentDate) ? undefined : dayToIso(v.due),
+                  changeReason: v.changeReason.trim(),
+                }),
+              }}
+              remove={{
+                endpoint: `/borrowed/${item.id}`,
+                title: 'Delete Borrowed Money',
+                message: `Delete the record for ${item.personName}, including its repayments?`,
+              }}
+            />
           </AppCard>
         )}
       />

@@ -6,13 +6,14 @@ import { AppButton } from '../../components/ui/AppButton';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { formatLocalDate } from '../../utils/date';
-import { dayToIso, localDay, optionalText } from '../../utils/forms';
+import { dayToIso, isoToDay, localDay, optionalText } from '../../utils/forms';
 
 export const SalaryScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -102,6 +103,54 @@ export const SalaryScreen: React.FC = () => {
                 style={{ marginTop: Spacing.sm }}
               />
             )}
+            <RecordActions
+              edit={
+                item.status === 'PENDING'
+                  ? {
+                      formTitle: 'Edit Salary',
+                      endpoint: `/salary/${item.id}`,
+                      fields: [
+                        { key: 'title', label: 'Title', type: 'text', maxLength: 120, initial: item.title },
+                        {
+                          key: 'amount',
+                          label: 'Expected Amount',
+                          type: 'amount',
+                          initial: String(item.expectedAmount),
+                        },
+                        {
+                          key: 'date',
+                          label: 'Expected Date',
+                          type: 'date',
+                          initial: isoToDay(item.expectedDate),
+                        },
+                        {
+                          key: 'recurring',
+                          label: 'Repeats every month',
+                          type: 'toggle',
+                          initial: String(item.isRecurring),
+                        },
+                      ],
+                      toPayload: (v) => ({
+                        title: v.title.trim(),
+                        expectedAmount: Number(v.amount),
+                        isRecurring: v.recurring === 'true',
+                        ...(v.date !== isoToDay(item.expectedDate) && {
+                          expectedDate: dayToIso(v.date),
+                          recurringDay: Number(v.date.slice(8)),
+                        }),
+                      }),
+                    }
+                  : undefined
+              }
+              remove={{
+                endpoint: `/salary/${item.id}`,
+                title: 'Delete Salary',
+                message:
+                  item.status === 'PENDING' && item.isRecurring
+                    ? `Delete "${item.title}"? It will stop repeating.`
+                    : `Delete "${item.title}"?`,
+              }}
+            />
           </AppCard>
         )}
       />

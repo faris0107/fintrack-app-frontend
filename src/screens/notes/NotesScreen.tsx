@@ -5,6 +5,7 @@ import { apiClient } from '../../api/client';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -56,6 +57,27 @@ export const NotesScreen: React.FC = () => {
             <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 6 }}>
               {formatLocalDate(item.noteDate, timezone)}
             </Text>
+            <RecordActions
+              edit={{
+                formTitle: 'Edit Note',
+                endpoint: `/notes/${item.id}`,
+                fields: [
+                  { key: 'title', label: 'Title', type: 'text', maxLength: 160, initial: item.title },
+                  { key: 'content', label: 'Note', type: 'multiline', initial: item.content },
+                  { key: 'pinned', label: 'Pin this note', type: 'toggle', initial: String(item.isPinned) },
+                ],
+                toPayload: (v) => ({
+                  title: v.title.trim(),
+                  content: v.content.trim(),
+                  isPinned: v.pinned === 'true',
+                }),
+              }}
+              remove={{
+                endpoint: `/notes/${item.id}`,
+                title: 'Delete Note',
+                message: `Delete "${item.title}"?`,
+              }}
+            />
           </AppCard>
         )}
       />

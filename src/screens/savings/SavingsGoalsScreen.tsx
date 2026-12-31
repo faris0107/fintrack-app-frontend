@@ -5,6 +5,7 @@ import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -70,6 +71,13 @@ export const SavingsGoalsScreen: React.FC = () => {
               variant="outline"
               onPress={() => contributeMutation.mutate({ id: item.id, amount: 1000 })}
               style={{ marginTop: Spacing.sm }}
+            />
+            <RecordActions
+              remove={{
+                endpoint: `/savings/${item.id}`,
+                title: 'Delete Savings Goal',
+                message: `Delete "${item.title}"?`,
+              }}
             />
           </AppCard>
         )}

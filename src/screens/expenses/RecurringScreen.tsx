@@ -5,6 +5,7 @@ import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -47,10 +48,16 @@ export const RecurringScreen: React.FC = () => {
         })
       ).data,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['recurring-expenses'] });
-      qc.invalidateQueries({ queryKey: ['expenses'] });
+      void qc.invalidateQueries();
     },
     onError: (err: any) => Alert.alert('Error', err?.response?.data?.message || 'Payment failed'),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: 'pause' | 'resume' }) =>
+      (await apiClient.post(`/recurring/${id}/${action}`)).data,
+    onSuccess: () => void qc.invalidateQueries(),
+    onError: (err: any) => Alert.alert('Error', err?.response?.data?.message || 'Could not update'),
   });
 
   if (isLoading) return <LoadingState message="Loading recurring payments..." />;
@@ -94,7 +101,9 @@ export const RecurringScreen: React.FC = () => {
           />
         }
         renderItem={({ item }: any) => {
-          const nextOcc = item.occurrences?.find((o: any) => o.status === 'SCHEDULED');
+          const nextOcc = item.occurrences?.find((o: any) =>
+            ['SCHEDULED', 'PARTIALLY_PAID', 'OVERDUE'].includes(o.status),
+          );
           return (
             <AppCard>
               <View style={styles.row}>
@@ -103,26 +112,61 @@ export const RecurringScreen: React.FC = () => {
                     {item.title}
                   </Text>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    {item.frequency} • Next Due: {formatLocalDate(item.nextDueDate, timezone)}
+                    {item.frequency} •{' '}
+                    {item.status === 'ACTIVE'
+                      ? `Next Due: ${formatLocalDate(nextOcc?.dueDate ?? item.nextDueDate, timezone)}`
+                      : item.status}
                   </Text>
                 </View>
                 <Text style={{ color: colors.expense, fontWeight: '800' }}>
                   {formatCurrency(item.amount, currencyCode, currencySymbol)}
                 </Text>
               </View>
-              {nextOcc && (
+              {nextOcc && item.status === 'ACTIVE' && (
                 <AppButton
                   title="Mark Scheduled Payment Paid"
                   variant="outline"
+                  loading={payMutation.isPending && payMutation.variables?.occurrenceId === nextOcc.id}
                   onPress={() =>
                     payMutation.mutate({
                       occurrenceId: nextOcc.id,
-                      amount: Number(nextOcc.scheduledAmount),
+                      amount:
+                        (Math.round(Number(nextOcc.scheduledAmount) * 100) -
+                          Math.round(Number(nextOcc.paidAmount) * 100)) /
+                        100,
                     })
                   }
                   style={{ marginTop: Spacing.sm }}
                 />
               )}
+              {['ACTIVE', 'PAUSED'].includes(item.status) && (
+                <AppButton
+                  title={item.status === 'ACTIVE' ? 'Pause' : 'Resume'}
+                  variant="outline"
+                  disabled={statusMutation.isPending}
+                  onPress={() =>
+                    statusMutation.mutate({ id: item.id, action: item.status === 'ACTIVE' ? 'pause' : 'resume' })
+                  }
+                  style={{ marginTop: Spacing.sm }}
+                />
+              )}
+              <RecordActions
+                edit={{
+                  buttonTitle: 'Change Amount',
+                  formTitle: 'Change Future Amount',
+                  endpoint: `/recurring/${item.id}/amount`,
+                  fields: [
+                    { key: 'amount', label: 'New Amount', type: 'amount', initial: String(item.amount) },
+                    { key: 'reason', label: 'Reason', type: 'text', placeholder: 'Price increase', maxLength: 500 },
+                  ],
+                  toPayload: (v) => ({ newAmount: Number(v.amount), reason: v.reason.trim() }),
+                }}
+                remove={{
+                  endpoint: `/recurring/${item.id}`,
+                  title: 'Delete Recurring Expense',
+                  message: `Stop and delete "${item.title}"? Payments you already made are kept.`,
+                }}
+              />
             </AppCard>
           );
         }}
