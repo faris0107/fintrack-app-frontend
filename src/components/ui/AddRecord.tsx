@@ -32,6 +32,9 @@ export interface AddRecordProps {
   /** Smaller outlined button that shares a row with others. */
   compact?: boolean;
   onSaved?: (saved: any) => void;
+  /** Shows the form straight away, without a button. */
+  initiallyOpen?: boolean;
+  onClosed?: () => void;
 }
 
 /** Button that opens a form and saves a new or changed record to the backend. */
@@ -45,26 +48,33 @@ export const AddRecord: React.FC<AddRecordProps> = ({
   method = 'post',
   compact = false,
   onSaved,
+  initiallyOpen = false,
+  onClosed,
 }) => {
   const { colors } = useTheme();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<FormValues>({});
+  const [open, setOpen] = useState(initiallyOpen);
+  const [values, setValues] = useState<FormValues>(() => (initiallyOpen ? initialValues(fields) : {}));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [openDate, setOpenDate] = useState<string | null>(null);
+
+  const hide = () => {
+    setOpen(false);
+    onClosed?.();
+  };
 
   const mutation = useMutation({
     mutationFn: async (payload: object) => (await apiClient[method](endpoint, payload)).data,
     // Let the request run (and be queued by the API client) even when the device is offline
     networkMode: 'always',
     onSuccess: (saved) => {
-      setOpen(false);
+      hide();
       // Records also change totals, the calendar and history, so refresh everything
       void qc.invalidateQueries();
       onSaved?.(saved);
     },
     onError: (err) => {
-      if (reportSaveError(err, 'Could not save. Please try again.')) setOpen(false);
+      if (reportSaveError(err, 'Could not save. Please try again.')) hide();
     },
   });
 
@@ -76,7 +86,7 @@ export const AddRecord: React.FC<AddRecordProps> = ({
   };
 
   const close = () => {
-    if (!mutation.isPending) setOpen(false);
+    if (!mutation.isPending) hide();
   };
 
   const set = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
@@ -185,12 +195,14 @@ export const AddRecord: React.FC<AddRecordProps> = ({
 
   return (
     <>
-      <AppButton
-        title={buttonTitle}
-        variant={compact ? 'outline' : 'primary'}
-        onPress={show}
-        style={compact ? { flex: 1 } : { marginBottom: Spacing.md }}
-      />
+      {!initiallyOpen && (
+        <AppButton
+          title={buttonTitle}
+          variant={compact ? 'outline' : 'primary'}
+          onPress={show}
+          style={compact ? { flex: 1 } : { marginBottom: Spacing.md }}
+        />
+      )}
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}

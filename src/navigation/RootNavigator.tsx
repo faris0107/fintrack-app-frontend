@@ -30,6 +30,7 @@ import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { SharedLedgerScreen } from '../screens/shared/SharedLedgerScreen';
 import { SplitExpensesScreen } from '../screens/splits/SplitExpensesScreen';
 import { useAuthStore } from '../store/authStore';
+import { useReceiptStore } from '../store/receiptStore';
 import { useTheme } from '../theme/ThemeContext';
 
 const AuthStack = createNativeStackNavigator();
@@ -48,6 +49,8 @@ const MainTabs: React.FC = () => {
   const { colors } = useTheme();
   return (
     <Tab.Navigator
+      // Return to the receipt that was being scanned when the app locked
+      initialRouteName={useReceiptStore.getState().status === 'idle' ? 'Home' : 'Expenses'}
       screenOptions={({ route }) => ({
         tabBarIcon: ({ focused, color, size }) => {
           const icon = TAB_ICONS[route.name] ?? { active: 'ellipse', inactive: 'ellipse-outline' };

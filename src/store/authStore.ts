@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { clearAuthTokens, loadAuthTokens, saveAuthTokens } from '../services/secureStorage';
+import { useReceiptStore } from './receiptStore';
 
 export interface AuthUser {
   id: string;
@@ -43,6 +44,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logoutLocal: async () => {
+    useReceiptStore.getState().clear();
     await clearAuthTokens();
     set({ user: null, isAuthenticated: false, isLocked: false });
   },

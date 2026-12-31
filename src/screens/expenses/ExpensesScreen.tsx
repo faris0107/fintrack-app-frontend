@@ -8,12 +8,14 @@ import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
 import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
+import { scanReceipt } from '../../services/receiptScanner';
+import { useReceiptStore } from '../../store/receiptStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { formatLocalDate } from '../../utils/date';
-import { dayToIso, FormField, isoToDay, localDay } from '../../utils/forms';
+import { dayToIso, FormField, FormValues, isoToDay, localDay } from '../../utils/forms';
 
 export const ExpensesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
@@ -29,6 +31,23 @@ export const ExpensesScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
   const { data: categories } = useQuery({
     queryKey: ['expense-categories'],
     queryFn: async () => (await apiClient.get('/expenses/categories')).data,
+  });
+
+  const { status: scanStatus, receipt, scanId, clear: clearScan } = useReceiptStore();
+
+  const chooseReceipt = () =>
+    Alert.alert('Scan Receipt', 'The receipt is read on this phone. The photo is not uploaded or kept.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Choose Photo', onPress: () => void scanReceipt('gallery') },
+      { text: 'Take Photo', onPress: () => void scanReceipt('camera') },
+    ]);
+
+  const newExpense = (v: FormValues) => ({
+    categoryId: v.category,
+    amount: Number(v.amount),
+    description: v.description.trim(),
+    // Today's expenses keep the actual time; other days only have a date
+    transactionDate: v.date === localDay() ? new Date().toISOString() : dayToIso(v.date),
   });
 
   const fields = (expense?: any): FormField[] => [
@@ -80,13 +99,32 @@ export const ExpensesScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
         endpoint="/expenses"
         fields={fields()}
         onSaved={showBudgetAlert}
-        toPayload={(v) => ({
-          categoryId: v.category,
-          amount: Number(v.amount),
-          description: v.description.trim(),
-          // Today's expenses keep the actual time; other days only have a date
-          transactionDate: v.date === localDay() ? new Date().toISOString() : dayToIso(v.date),
-        })}
+        toPayload={newExpense}
+      />
+      {scanStatus === 'ready' && receipt && categories && (
+        <AddRecord
+          key={scanId}
+          initiallyOpen
+          buttonTitle=""
+          formTitle={receipt.amount ? 'Check Receipt Details' : 'Total Not Found, Please Enter It'}
+          endpoint="/expenses"
+          fields={fields().map((f) => {
+            if (f.key === 'amount') return { ...f, initial: receipt.amount ? String(receipt.amount) : '' };
+            if (f.key === 'description') return { ...f, initial: receipt.merchant ?? '' };
+            if (f.key === 'date') return { ...f, initial: receipt.date ?? localDay() };
+            return f;
+          })}
+          onSaved={showBudgetAlert}
+          onClosed={clearScan}
+          toPayload={newExpense}
+        />
+      )}
+      <AppButton
+        title="Scan Receipt"
+        variant="outline"
+        loading={scanStatus === 'working'}
+        onPress={chooseReceipt}
+        style={{ marginBottom: Spacing.md }}
       />
       <View style={styles.topRow}>
         <AppButton

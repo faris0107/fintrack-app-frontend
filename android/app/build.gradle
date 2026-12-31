@@ -117,6 +117,13 @@ android {
     }
 }
 
+// Receipt scanning only reads Latin script, so leave the other language models out of the app
+configurations.configureEach {
+    ["chinese", "devanagari", "japanese", "korean"].each { script ->
+        exclude group: "com.google.mlkit", module: "text-recognition-$script"
+    }
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")

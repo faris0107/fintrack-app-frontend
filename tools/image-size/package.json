@@ -1,0 +1,10 @@
+{
+  "name": "image-size",
+  "version": "2.4.0",
+  "private": true,
+  "description": "Gives Metro 0.81 the image-size 1.x call it expects, on top of the patched 2.x release",
+  "main": "index.js",
+  "dependencies": {
+    "image-size-2": "npm:image-size@^2.4.0"
+  }
+}
