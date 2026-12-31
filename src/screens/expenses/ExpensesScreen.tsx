@@ -10,6 +10,7 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
+import { reportSaveError } from '../../utils/apiError';
 import { formatLocalDate } from '../../utils/date';
 
 export const ExpensesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
@@ -55,8 +56,12 @@ export const ExpensesScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
         );
       }
     },
+    networkMode: 'always',
     onError: (err: any) => {
-      Alert.alert('Error', err?.response?.data?.message || 'Failed to add expense');
+      if (!reportSaveError(err, 'Failed to add expense')) return;
+      setModalOpen(false);
+      setAmount('');
+      setDescription('');
     },
   });
 

@@ -35,7 +35,10 @@ export const RegisterScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       await setSession(res.data.user, res.data.accessToken, res.data.refreshToken);
     } catch (err: any) {
       const msg = err?.response?.data?.message;
-      Alert.alert('Registration Failed', Array.isArray(msg) ? msg.join('\n') : msg || 'Error creating account');
+      Alert.alert(
+        'Registration Failed',
+        Array.isArray(msg) ? msg.join('\n') : msg || err?.message || 'Error creating account',
+      );
     } finally {
       setLoading(false);
     }

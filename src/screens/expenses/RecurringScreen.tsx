@@ -3,6 +3,7 @@ import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -10,6 +11,17 @@ import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { formatLocalDate } from '../../utils/date';
+import { dayToIso, localDay, optionalText } from '../../utils/forms';
+
+const FREQUENCIES = [
+  { value: 'DAILY', label: 'Daily' },
+  { value: 'WEEKLY', label: 'Weekly' },
+  { value: 'MONTHLY', label: 'Monthly' },
+  { value: 'BI_MONTHLY', label: 'Every 2 Months' },
+  { value: 'QUARTERLY', label: 'Quarterly' },
+  { value: 'HALF_YEARLY', label: 'Half-Yearly' },
+  { value: 'YEARLY', label: 'Yearly' },
+];
 
 export const RecurringScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -19,6 +31,11 @@ export const RecurringScreen: React.FC = () => {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['recurring-expenses'],
     queryFn: async () => (await apiClient.get('/recurring')).data,
+  });
+
+  const { data: categories } = useQuery({
+    queryKey: ['expense-categories'],
+    queryFn: async () => (await apiClient.get('/expenses/categories')).data,
   });
 
   const payMutation = useMutation({
@@ -41,6 +58,32 @@ export const RecurringScreen: React.FC = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
+      <AddRecord
+        buttonTitle="+ Add Recurring Expense"
+        formTitle="New Recurring Expense"
+        endpoint="/recurring"
+        fields={[
+          { key: 'title', label: 'Title', type: 'text', placeholder: 'Rent, Netflix...', maxLength: 120 },
+          { key: 'amount', label: 'Amount', type: 'amount', placeholder: '649' },
+          {
+            key: 'category',
+            label: 'Category',
+            type: 'choice',
+            options: (categories ?? []).map((c: any) => ({ value: c.id, label: c.name })),
+          },
+          { key: 'frequency', label: 'Repeats', type: 'choice', initial: 'MONTHLY', options: FREQUENCIES },
+          { key: 'date', label: 'First Due Date', type: 'date', initial: localDay() },
+          { key: 'provider', label: 'Subscription Provider', type: 'text', optional: true, maxLength: 120 },
+        ]}
+        toPayload={(v) => ({
+          title: v.title.trim(),
+          amount: Number(v.amount),
+          categoryId: v.category,
+          frequency: v.frequency,
+          startDate: dayToIso(v.date),
+          providerName: optionalText(v.provider),
+        })}
+      />
       <FlatList
         data={data ?? []}
         keyExtractor={(item: any) => item.id}

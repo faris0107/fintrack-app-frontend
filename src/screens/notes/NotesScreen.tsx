@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
@@ -25,6 +26,21 @@ export const NotesScreen: React.FC = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
+      <AddRecord
+        buttonTitle="+ Add Note"
+        formTitle="New Note"
+        endpoint="/notes"
+        fields={[
+          { key: 'title', label: 'Title', type: 'text', maxLength: 160 },
+          { key: 'content', label: 'Note', type: 'multiline' },
+          { key: 'pinned', label: 'Pin this note', type: 'toggle' },
+        ]}
+        toPayload={(v) => ({
+          title: v.title.trim(),
+          content: v.content.trim(),
+          isPinned: v.pinned === 'true',
+        })}
+      />
       <AppInput label="Search Notes" value={search} onChangeText={setSearch} placeholder="Search..." />
       <FlatList
         data={data ?? []}

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, FlatList, Modal, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Modal, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
@@ -10,7 +11,9 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
+import { reportSaveError } from '../../utils/apiError';
 import { formatLocalDate } from '../../utils/date';
+import { dayToIso, localDay, optionalText } from '../../utils/forms';
 
 export const BorrowedScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -41,8 +44,12 @@ export const BorrowedScreen: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['borrowed-loans'] });
       qc.invalidateQueries({ queryKey: ['dashboard-summary'] });
     },
+    networkMode: 'always',
     onError: (err: any) => {
-      Alert.alert('Repayment Error', err?.response?.data?.message || 'Could not record repayment');
+      if (!reportSaveError(err, 'Could not record repayment')) return;
+      setRepayModalLoanId(null);
+      setRepayAmount('');
+      setRepayNotes('');
     },
   });
 
@@ -51,6 +58,35 @@ export const BorrowedScreen: React.FC = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
+      <AddRecord
+        buttonTitle="+ Add Borrowed Money"
+        formTitle="Money Borrowed"
+        endpoint="/borrowed"
+        fields={[
+          { key: 'person', label: 'Borrowed From', type: 'text', placeholder: 'Name', maxLength: 120 },
+          { key: 'amount', label: 'Amount', type: 'amount', placeholder: '5000' },
+          { key: 'date', label: 'Borrowed Date', type: 'date', initial: localDay() },
+          { key: 'due', label: 'Repayment Due', type: 'date', initial: localDay(30) },
+          { key: 'reason', label: 'Reason', type: 'text', maxLength: 255 },
+          { key: 'interest', label: 'Yearly Interest %', type: 'amount', optional: true, placeholder: '12' },
+          { key: 'contact', label: 'Contact', type: 'text', optional: true, maxLength: 120 },
+          { key: 'notes', label: 'Notes', type: 'multiline', optional: true },
+        ]}
+        validate={(v): Record<string, string> =>
+          v.due < v.date ? { due: 'Must be on or after the borrowed date' } : {}
+        }
+        toPayload={(v) => ({
+          personName: v.person.trim(),
+          originalAmount: Number(v.amount),
+          borrowedDate: dayToIso(v.date),
+          expectedRepaymentDate: dayToIso(v.due),
+          reason: v.reason.trim(),
+          interestType: v.interest.trim() ? 'PERCENT' : undefined,
+          interestValue: v.interest.trim() ? Number(v.interest) : undefined,
+          contactInfo: optionalText(v.contact),
+          notes: optionalText(v.notes),
+        })}
+      />
       <FlatList
         data={data ?? []}
         keyExtractor={(item: any) => item.id}

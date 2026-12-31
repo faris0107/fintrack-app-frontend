@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { ConfirmDialog } from '../../components/ui/StateViews';
+import { currentFcmToken } from '../../services/fcm';
+import { loadAuthTokens } from '../../services/secureStorage';
 import { useAuthStore } from '../../store/authStore';
 import { ThemeMode, useSettingsStore } from '../../store/settingsStore';
 import { Radii, Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
+import { reportSaveError } from '../../utils/apiError';
 
 const THEME_OPTIONS: Array<{ key: ThemeMode; label: string }> = [
   { key: 'light', label: 'Light' },
@@ -20,6 +23,32 @@ export const SettingsScreen: React.FC = () => {
   const logoutLocal = useAuthStore((s) => s.logoutLocal);
   const settings = useSettingsStore();
   const [confirmLogout, setConfirmLogout] = useState(false);
+
+  // The server applies this setting when it sends notifications, so its value wins
+  useEffect(() => {
+    apiClient
+      .get('/users/me')
+      .then((res) => {
+        const hide = res.data?.settings?.hideNotificationPreviews;
+        if (typeof hide === 'boolean') {
+          useSettingsStore.getState().updateSettings({ hideNotificationPreviews: hide });
+        }
+      })
+      .catch(() => {
+        // offline: keep showing the last known value
+      });
+  }, []);
+
+  const setHidePreviews = async (hide: boolean) => {
+    settings.updateSettings({ hideNotificationPreviews: hide });
+    try {
+      await apiClient.put('/users/settings', { hideNotificationPreviews: hide });
+    } catch (err) {
+      if (!reportSaveError(err, 'Could not change this setting.')) {
+        settings.updateSettings({ hideNotificationPreviews: !hide });
+      }
+    }
+  };
 
   const handleBackup = async () => {
     try {
@@ -43,6 +72,11 @@ export const SettingsScreen: React.FC = () => {
             onValueChange={(v) => settings.updateSettings({ biometricEnabled: v })}
           />
         </View>
+        {!settings.biometricEnabled && (
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+            You will need your password each time the app locks.
+          </Text>
+        )}
         <View style={styles.row}>
           <Text style={{ color: colors.textPrimary }}>Require Auth on Reopen</Text>
           <Switch
@@ -54,7 +88,7 @@ export const SettingsScreen: React.FC = () => {
           <Text style={{ color: colors.textPrimary }}>Hide Amounts in Notifications</Text>
           <Switch
             value={settings.hideNotificationPreviews}
-            onValueChange={(v) => settings.updateSettings({ hideNotificationPreviews: v })}
+            onValueChange={setHidePreviews}
           />
         </View>
       </AppCard>
@@ -114,7 +148,11 @@ export const SettingsScreen: React.FC = () => {
         onConfirm={async () => {
           setConfirmLogout(false);
           try {
-            await apiClient.post('/auth/logout', {});
+            const tokens = await loadAuthTokens();
+            await apiClient.post('/auth/logout', {
+              refreshToken: tokens?.refreshToken,
+              fcmToken: (await currentFcmToken()) || undefined,
+            });
           } catch {
             // proceed with local logout
           }

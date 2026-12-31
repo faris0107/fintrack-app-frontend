@@ -28,7 +28,11 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
       });
       await setSession(res.data.user, res.data.accessToken, res.data.refreshToken);
     } catch (err: any) {
-      Alert.alert('Login Failed', err?.response?.data?.message || 'Invalid credentials');
+      const msg = err?.response?.data?.message;
+      Alert.alert(
+        'Login Failed',
+        Array.isArray(msg) ? msg.join('\n') : msg || err?.message || 'Invalid credentials',
+      );
     } finally {
       setLoading(false);
     }

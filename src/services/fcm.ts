@@ -21,6 +21,18 @@ export function registerFcmBackgroundHandler(): void {
   });
 }
 
+/** This device's push token, or undefined if it isn't available promptly. */
+export async function currentFcmToken(): Promise<string | undefined> {
+  try {
+    return await Promise.race([
+      messaging().getToken(),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3000)),
+    ]);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Requests FCM permission, retrieves the device token, registers it with the
  * backend (/users/devices), and listens for foreground messages & token refreshes.
