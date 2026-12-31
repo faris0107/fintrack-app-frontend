@@ -29,6 +29,7 @@ import { SavingsGoalsScreen } from '../screens/savings/SavingsGoalsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { SharedLedgerScreen } from '../screens/shared/SharedLedgerScreen';
 import { SplitExpensesScreen } from '../screens/splits/SplitExpensesScreen';
+import { RestoreFileDialog } from '../components/RestoreFileDialog';
 import { useAuthStore } from '../store/authStore';
 import { useReceiptStore } from '../store/receiptStore';
 import { useTheme } from '../theme/ThemeContext';
@@ -101,29 +102,32 @@ export const RootNavigator: React.FC = () => {
       ) : isLocked ? (
         <BiometricLockScreen />
       ) : (
-        <MainStack.Navigator
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.surface },
-            headerTintColor: colors.textPrimary,
-          }}>
-          <MainStack.Screen name="Tabs" component={MainTabs} options={{ headerShown: false }} />
-          <MainStack.Screen name="Salary" component={SalaryScreen} options={{ title: 'Salary Management' }} />
-          <MainStack.Screen name="SavingsGoals" component={SavingsGoalsScreen} options={{ title: 'Savings Goals' }} />
-          <MainStack.Screen name="Investments" component={InvestmentsScreen} options={{ title: 'Investments & SIPs' }} />
-          <MainStack.Screen name="SharedLedger" component={SharedLedgerScreen} options={{ title: 'Family Shared Ledger' }} />
-          <MainStack.Screen name="NetWorth" component={NetWorthScreen} options={{ title: 'Net Worth & Debt Payoff' }} />
-          <MainStack.Screen name="SplitExpenses" component={SplitExpensesScreen} options={{ title: 'Split Expenses' }} />
-          <MainStack.Screen name="Drafts" component={DraftsScreen} options={{ title: 'Transaction Auto-Drafts' }} />
-          <MainStack.Screen name="Budgets" component={BudgetsScreen} options={{ title: 'Monthly Budgets' }} />
-          <MainStack.Screen name="Recurring" component={RecurringScreen} options={{ title: 'Recurring & Subscriptions' }} />
-          <MainStack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Financial Reports' }} />
-          <MainStack.Screen name="Calendar" component={CalendarScreen} options={{ title: 'Financial Calendar' }} />
-          <MainStack.Screen name="Notes" component={NotesScreen} options={{ title: 'Notes' }} />
-          <MainStack.Screen name="Reminders" component={RemindersScreen} options={{ title: 'Reminders' }} />
-          <MainStack.Screen name="AlarmSettings" component={AlarmSettingsScreen} options={{ title: 'Alarm & Sound Settings' }} />
-          <MainStack.Screen name="History" component={HistoryScreen} options={{ title: 'Audit History' }} />
-          <MainStack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
-        </MainStack.Navigator>
+        <>
+          <MainStack.Navigator
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.surface },
+              headerTintColor: colors.textPrimary,
+            }}>
+            <MainStack.Screen name="Tabs" component={MainTabs} options={{ headerShown: false }} />
+            <MainStack.Screen name="Salary" component={SalaryScreen} options={{ title: 'Salary Management' }} />
+            <MainStack.Screen name="SavingsGoals" component={SavingsGoalsScreen} options={{ title: 'Savings Goals' }} />
+            <MainStack.Screen name="Investments" component={InvestmentsScreen} options={{ title: 'Investments & SIPs' }} />
+            <MainStack.Screen name="SharedLedger" component={SharedLedgerScreen} options={{ title: 'Family Shared Ledger' }} />
+            <MainStack.Screen name="NetWorth" component={NetWorthScreen} options={{ title: 'Net Worth & Debt Payoff' }} />
+            <MainStack.Screen name="SplitExpenses" component={SplitExpensesScreen} options={{ title: 'Split Expenses' }} />
+            <MainStack.Screen name="Drafts" component={DraftsScreen} options={{ title: 'Transaction Auto-Drafts' }} />
+            <MainStack.Screen name="Budgets" component={BudgetsScreen} options={{ title: 'Monthly Budgets' }} />
+            <MainStack.Screen name="Recurring" component={RecurringScreen} options={{ title: 'Recurring & Subscriptions' }} />
+            <MainStack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Financial Reports' }} />
+            <MainStack.Screen name="Calendar" component={CalendarScreen} options={{ title: 'Financial Calendar' }} />
+            <MainStack.Screen name="Notes" component={NotesScreen} options={{ title: 'Notes' }} />
+            <MainStack.Screen name="Reminders" component={RemindersScreen} options={{ title: 'Reminders' }} />
+            <MainStack.Screen name="AlarmSettings" component={AlarmSettingsScreen} options={{ title: 'Alarm & Sound Settings' }} />
+            <MainStack.Screen name="History" component={HistoryScreen} options={{ title: 'Audit History' }} />
+            <MainStack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
+          </MainStack.Navigator>
+          <RestoreFileDialog />
+        </>
       )}
     </NavigationContainer>
   );

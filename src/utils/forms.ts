@@ -8,6 +8,10 @@ interface BaseField {
   initial?: string;
   maxLength?: number;
   visibleWhen?: (values: FormValues) => boolean;
+  /** Keyboard and masking for text fields that aren't plain sentences. */
+  input?: 'password' | 'email' | 'code';
+  /** Amounts must be above 0 unless this is set. */
+  allowZero?: boolean;
 }
 
 export type FormField =
@@ -37,6 +41,20 @@ export function validateReason(reason: string): Record<string, string> {
   return reason.trim().length < 3 ? { changeReason: 'Enter at least 3 characters' } : {};
 }
 
+/** The same rules the backend applies, so mistakes show next to the field. */
+export function validateNewPassword(next: string, repeat: string): Record<string, string> {
+  if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,128}$/.test(next)) {
+    return { next: 'Use 8 or more characters with upper and lower case letters, a number and a symbol' };
+  }
+  return next === repeat ? {} : { repeat: 'The passwords are different' };
+}
+
+/** A calendar month moved by whole months, for example December 2026 + 1 = January 2027. */
+export function shiftMonth(year: number, month: number, by: number): { year: number; month: number } {
+  const index = year * 12 + (month - 1) + by;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
 export function dayTimeToIso(day: string, time: string): string {
   const [y, m, d] = day.split('-').map(Number);
   const [h, min] = time.split(':').map(Number);
@@ -56,8 +74,12 @@ export function validateFields(fields: FormField[], values: FormValues): Record<
     const value = (values[f.key] ?? '').trim();
     if (!value) {
       if (!f.optional) errors[f.key] = `${f.label} is required`;
-    } else if (f.type === 'amount' && !(/^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0)) {
-      errors[f.key] = 'Enter an amount above 0, with at most 2 decimals';
+    } else if (f.type === 'amount' && !(/^\d+(\.\d{1,2})?$/.test(value) && (f.allowZero || Number(value) > 0))) {
+      errors[f.key] = f.allowZero
+        ? 'Enter an amount with at most 2 decimals'
+        : 'Enter an amount above 0, with at most 2 decimals';
+    } else if (f.input === 'email' && !/^\S+@\S+\.\S+$/.test(value)) {
+      errors[f.key] = 'Enter a valid email address';
     } else if (f.type === 'time' && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(value)) {
       errors[f.key] = 'Use 24-hour time, for example 09:30';
     }

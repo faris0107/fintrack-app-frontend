@@ -14,12 +14,11 @@ import { formatCurrency } from '../../utils/currency';
 export const BudgetsScreen: React.FC = () => {
   const { colors } = useTheme();
   const { currencyCode, currencySymbol } = useSettingsStore();
-  const now = new Date();
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['budgets', now.getUTCFullYear(), now.getUTCMonth() + 1],
-    queryFn: async () =>
-      (await apiClient.get(`/budgets?year=${now.getUTCFullYear()}&month=${now.getUTCMonth() + 1}`)).data,
+    queryKey: ['budgets', 'current'],
+    // The server picks the current month in the user's timezone
+    queryFn: async () => (await apiClient.get('/budgets')).data,
   });
 
   const { data: categories } = useQuery({
@@ -70,8 +69,8 @@ export const BudgetsScreen: React.FC = () => {
           },
         ]}
         toPayload={(v) => ({
-          year: now.getUTCFullYear(),
-          month: now.getUTCMonth() + 1,
+          year: data.year,
+          month: data.month,
           overallLimit: Number(v.overall),
           categoryBudgets: v.category
             ? [{ categoryId: v.category, limitAmount: Number(v.categoryLimit) }]

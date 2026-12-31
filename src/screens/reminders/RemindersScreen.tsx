@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateV
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
+import { apiErrorMessage } from '../../utils/apiError';
 import { formatLocalDateTime } from '../../utils/date';
 import { dayTimeToIso, localDay, optionalText } from '../../utils/forms';
 
@@ -26,11 +27,13 @@ export const RemindersScreen: React.FC = () => {
   const snoozeMutation = useMutation({
     mutationFn: async (id: string) => (await apiClient.post(`/reminders/${id}/snooze`, { minutes: 60 })).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['reminders'] }),
+    onError: (err) => Alert.alert('Error', apiErrorMessage(err, 'Could not snooze this reminder.')),
   });
 
   const completeMutation = useMutation({
     mutationFn: async (id: string) => (await apiClient.post(`/reminders/${id}/complete`)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['reminders'] }),
+    onError: (err) => Alert.alert('Error', apiErrorMessage(err, 'Could not complete this reminder.')),
   });
 
   if (isLoading) return <LoadingState message="Loading reminders..." />;

@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
-import { LoadingState } from '../../components/ui/StateViews';
+import { ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { createDefaultChannels } from '../../services/notifications';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
+import { apiErrorMessage } from '../../utils/apiError';
 
 const BUNDLED_SOUNDS = ['chime_default', 'salary_chime', 'loan_alert', 'collection_ping', 'urgent_alarm'];
 
@@ -15,7 +16,7 @@ export const AlarmSettingsScreen: React.FC = () => {
   const { colors } = useTheme();
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['notification-preferences'],
     queryFn: async () => (await apiClient.get('/reminders/preferences')).data,
   });
@@ -33,8 +34,10 @@ export const AlarmSettingsScreen: React.FC = () => {
         overdue: updated.overdueSound,
       });
     },
+    onError: (err) => Alert.alert('Error', apiErrorMessage(err, 'Could not save this setting.')),
   });
 
+  if (isError) return <ErrorState message="Could not load alarm preferences." onRetry={refetch} />;
   if (isLoading || !data) return <LoadingState message="Loading alarm preferences..." />;
 
   return (
@@ -72,8 +75,10 @@ export const AlarmSettingsScreen: React.FC = () => {
           onPress={() => {
             const idx = BUNDLED_SOUNDS.indexOf(data.defaultSound);
             const next = BUNDLED_SOUNDS[(idx + 1) % BUNDLED_SOUNDS.length];
-            updateMutation.mutate({ defaultSound: next });
-            Alert.alert('Sound Selected', `Default alarm sound set to "${next}".`);
+            updateMutation.mutate(
+              { defaultSound: next },
+              { onSuccess: () => Alert.alert('Sound Selected', `Default alarm sound set to "${next}".`) },
+            );
           }}
         />
       </AppCard>

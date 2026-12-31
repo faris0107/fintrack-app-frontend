@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AddRecord } from '../../components/ui/AddRecord';
@@ -10,6 +10,7 @@ import { parseBankSmsLocally } from '../../services/smsParser';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
+import { apiErrorMessage } from '../../utils/apiError';
 import { formatCurrency } from '../../utils/currency';
 import { formatLocalDate } from '../../utils/date';
 import { dayToIso, localDay } from '../../utils/forms';
@@ -26,17 +27,17 @@ export const DraftsScreen: React.FC = () => {
 
   const approveMutation = useMutation({
     mutationFn: async (id: string) => (await apiClient.post(`/drafts/${id}/approve`, {})).data,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['transaction-drafts'] });
-      qc.invalidateQueries({ queryKey: ['expenses'] });
-      qc.invalidateQueries({ queryKey: ['dashboard-summary'] });
-    },
+    // An approved draft becomes an expense, which changes budgets and totals too
+    onSuccess: () => void qc.invalidateQueries(),
+    onError: (err) => Alert.alert('Error', apiErrorMessage(err, 'Could not approve this draft.')),
   });
 
   const dismissMutation = useMutation({
     mutationFn: async (id: string) => (await apiClient.post(`/drafts/${id}/dismiss`, {})).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['transaction-drafts'] }),
+    onError: (err) => Alert.alert('Error', apiErrorMessage(err, 'Could not dismiss this draft.')),
   });
+  const busy = approveMutation.isPending || dismissMutation.isPending;
 
   if (isLoading) return <LoadingState message="Loading pending auto-drafts..." />;
   if (isError) return <ErrorState message="Could not load drafts." onRetry={refetch} />;
@@ -88,8 +89,8 @@ export const DraftsScreen: React.FC = () => {
               {item.source} • {formatLocalDate(item.transactionDate, timezone)}
             </Text>
             <View style={styles.actions}>
-              <AppButton title="Dismiss" variant="outline" onPress={() => dismissMutation.mutate(item.id)} style={{ flex: 1 }} />
-              <AppButton title="Approve" onPress={() => approveMutation.mutate(item.id)} style={{ flex: 1 }} />
+              <AppButton title="Dismiss" variant="outline" disabled={busy} onPress={() => dismissMutation.mutate(item.id)} style={{ flex: 1 }} />
+              <AppButton title="Approve" disabled={busy} onPress={() => approveMutation.mutate(item.id)} style={{ flex: 1 }} />
             </View>
           </AppCard>
         )}

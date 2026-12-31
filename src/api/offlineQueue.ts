@@ -31,7 +31,8 @@ function isAuthUrl(url: string): boolean {
 }
 
 export function canQueueOffline(method: string, url: string): boolean {
-  if (isAuthUrl(url)) return false;
+  // The cash someone has now would be wrong by the time a queued request is sent
+  if (isAuthUrl(url) || url === '/net-worth/cash') return false;
   const m = method.toUpperCase();
   return m === 'PUT' || (m === 'POST' && RETRYABLE_POSTS.some((re) => re.test(url)));
 }
@@ -84,6 +85,11 @@ export function claimUntaggedMutations(userId: string): void {
   if (queue.some((q) => !q.userId)) {
     storage.set(QUEUE_KEY, JSON.stringify(queue.map((q) => (q.userId ? q : { ...q, userId }))));
   }
+}
+
+/** Forgets everything still waiting to be sent for an account, for example after it is deleted. */
+export function purgeQueueOf(userId: string): void {
+  storage.set(QUEUE_KEY, JSON.stringify(getOfflineQueue().filter((q) => q.userId !== userId)));
 }
 
 export function removeQueuedMutation(id: string): void {
