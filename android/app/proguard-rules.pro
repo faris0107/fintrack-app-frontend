@@ -8,3 +8,6 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# Text recognition models left out in build.gradle
+-dontwarn com.google.mlkit.vision.text.**

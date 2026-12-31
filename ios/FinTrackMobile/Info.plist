@@ -4,6 +4,10 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>FinTrack</string>
+	<key>NSCameraUsageDescription</key>
+	<string>FinTrack uses the camera to scan receipts into expenses.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FinTrack reads the receipt photos you choose to fill in expenses.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>FinTrack uses Face ID to unlock your personal financial records securely.</string>
 	<key>UIBackgroundModes</key>
