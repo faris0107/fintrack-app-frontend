@@ -1,5 +1,5 @@
 export interface ParsedSmsDraft {
-  draftType: 'EXPENSE' | 'SALARY';
+  draftType: 'EXPENSE' | 'SALARY' | 'INCOME';
   amount: number;
   merchantOrTitle: string;
   rawMaskedSnippet: string;
@@ -20,17 +20,21 @@ export function parseBankSmsLocally(smsBody: string): ParsedSmsDraft | null {
   const amount = Number.parseFloat(amountMatch[1].replace(/,/g, ''));
   if (!Number.isFinite(amount) || amount <= 0) return null;
 
-  const merchantMatch = smsBody.match(/(?:to|at|for)\s+([A-Za-z0-9\s._-]{2,32})/i);
+  // Stop at the words banks put after the name, such as "on 31-12-26", "Ref 1234" or "UPI"
+  const merchantMatch = smsBody.match(
+    /\b(?:to|at|for)\s+(?!rs\b|inr\b|a\/c\b|your\b)([A-Za-z0-9][A-Za-z0-9 &_-]{1,40}?)(?=\s+(?:on|via|ref|upi|using|from|avl|bal|thru|dated)\b|[.,;:()@/\n]|\s*$)/i,
+  );
   const merchantOrTitle = merchantMatch
     ? merchantMatch[1].trim()
-    : isCredit
+    : !isDebit
       ? 'Salary / Bank Credit'
       : 'UPI / Card Spend';
 
   const masked = smsBody.replace(/\b\d{4,}\b/g, 'XXXX').slice(0, 180);
 
   return {
-    draftType: isCredit && /salary/i.test(smsBody) ? 'SALARY' : 'EXPENSE',
+    // "Debited ... credited to merchant" is still a payment, so debit wording wins
+    draftType: isDebit ? 'EXPENSE' : /salary/i.test(smsBody) ? 'SALARY' : 'INCOME',
     amount,
     merchantOrTitle,
     rawMaskedSnippet: masked,

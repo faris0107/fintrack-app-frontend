@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -79,6 +80,15 @@ export const CalendarScreen: React.FC = () => {
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                 {ev.eventType} {ev.amount ? `• ${formatCurrency(ev.amount, currencyCode, currencySymbol)}` : ''}
               </Text>
+              {!ev.referenceId && (
+                <RecordActions
+                  remove={{
+                    endpoint: `/calendar/events/${ev.id}`,
+                    title: 'Delete Event',
+                    message: `Delete "${ev.title}"?`,
+                  }}
+                />
+              )}
             </AppCard>
           ))
         )}

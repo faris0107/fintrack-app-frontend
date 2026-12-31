@@ -97,6 +97,47 @@ it('sends entries from earlier app versions only once an owner is known', async 
   expect(ok).toHaveBeenCalledTimes(1);
 });
 
+describe('when the access token has expired', () => {
+  const expired = async (config: any) => {
+    const response: any = { status: 401, data: {}, headers: {}, config };
+    throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, null, response);
+  };
+  let post: jest.SpyInstance;
+  beforeEach(() => {
+    apiClient.defaults.adapter = expired as any;
+    post = jest.spyOn(axios, 'post');
+  });
+  afterEach(() => post.mockRestore());
+
+  it.each([undefined, 404, 503])('stays signed in and keeps the entry if renewal fails with %s', async (status) => {
+    post.mockRejectedValue(new AxiosError('x', 'E', undefined, null, status ? ({ status } as any) : undefined));
+    const other = apiClient.post('/lent', { amount: 2 });
+    await expect(apiClient.post('/expenses', { amount: 1 })).rejects.toMatchObject({ queuedOffline: true });
+    await expect(other).rejects.toMatchObject({ queuedOffline: true });
+    expect(mockTokens).not.toBeNull();
+    expect(getOfflineQueue().map((q) => q.url).sort()).toEqual(['/expenses', '/lent']);
+  });
+
+  it('signs out when the server rejects the session', async () => {
+    post.mockRejectedValue(new AxiosError('x', 'E', undefined, null, { status: 401 } as any));
+    await expect(apiClient.post('/expenses', { amount: 1 })).rejects.toBeDefined();
+    expect(mockTokens).toBeNull();
+    expect(getOfflineQueue()).toHaveLength(0);
+  });
+
+  it('stays signed in when renewal works but the repeated request fails', async () => {
+    post.mockResolvedValue({ data: tokensFor('alice') });
+    let calls = 0;
+    apiClient.defaults.adapter = (async (config: any) => {
+      calls += 1;
+      if (calls === 1) return expired(config);
+      throw new AxiosError('bad', 'E', config, null, { status: 400, data: {}, headers: {}, config } as any);
+    }) as any;
+    await expect(apiClient.post('/expenses', {})).rejects.toMatchObject({ response: { status: 400 } });
+    expect(mockTokens).not.toBeNull();
+  });
+});
+
 it('removes auth requests stored by earlier versions and keeps financial ones', async () => {
   enqueueMutation('POST', '/auth/login', '{"password":"secret"}');
   enqueueMutation('POST', '/expenses', '{"amount":1}');

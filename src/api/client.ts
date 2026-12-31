@@ -27,13 +27,32 @@ export const apiClient = axios.create({
 });
 
 let isRefreshing = false;
-let pendingRequests: Array<(token: string | null) => void> = [];
+let pendingRequests: Array<(token: string | null, signedOut?: boolean) => void> = [];
 
 type RequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
   /** Set to the owning user when replaying the offline queue, so a failure isn't queued again. */
   _queueOwner?: string;
 };
+
+/** Stores a request that never reached the server for automatic retry, when that is safe. */
+function queueForRetry(error: AxiosError, original: RequestConfig): void {
+  if (original._queueOwner || !canQueueOffline(original.method ?? '', original.url ?? '')) return;
+  enqueueMutation(
+    original.method?.toUpperCase() as 'POST' | 'PUT',
+    original.url ?? '',
+    original.data,
+    String(original.headers['X-Idempotency-Key'] ?? generateUuid()),
+    tokenUserId(String(original.headers.Authorization ?? '')),
+  );
+  (error as AxiosError & { queuedOffline?: boolean }).queuedOffline = true;
+}
+
+/** True only when the server itself refused the saved session, not when it couldn't be reached. */
+function isSessionRejected(err: unknown): boolean {
+  if (!axios.isAxiosError(err)) return true;
+  return [400, 401, 403].includes(err.response?.status ?? 0);
+}
 
 apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   const tokens = await loadAuthTokens();
@@ -60,8 +79,9 @@ apiClient.interceptors.response.use(
       original._retry = true;
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
-          pendingRequests.push((newToken) => {
+          pendingRequests.push((newToken, signedOut) => {
             if (!newToken) {
+              if (!signedOut) queueForRetry(error, original);
               reject(error);
               return;
             }
@@ -72,19 +92,23 @@ apiClient.interceptors.response.use(
       }
 
       isRefreshing = true;
+      let refreshed = false;
       try {
         const tokens = await loadAuthTokens();
         if (!tokens?.refreshToken) {
           throw new Error('Missing refresh token');
         }
-        const res = await axios.post(`${BASE_URL}/auth/refresh`, {
-          refreshToken: tokens.refreshToken,
-        });
+        const res = await axios.post(
+          `${BASE_URL}/auth/refresh`,
+          { refreshToken: tokens.refreshToken },
+          { timeout: 15000, headers: { 'ngrok-skip-browser-warning': 'true' } },
+        );
         const { accessToken, refreshToken } = res.data as {
           accessToken: string;
           refreshToken: string;
         };
         await saveAuthTokens({ accessToken, refreshToken });
+        refreshed = true;
         pendingRequests.forEach((cb) => cb(accessToken));
         pendingRequests = [];
         original.headers.Authorization = `Bearer ${accessToken}`;
@@ -92,11 +116,20 @@ apiClient.interceptors.response.use(
           // The refresh above replaced the session's token, so revoke the new one
           original.data = JSON.stringify({ ...JSON.parse(original.data ?? '{}'), refreshToken });
         }
-        return apiClient(original);
+        // Awaited so its errors are told apart from a failed refresh below
+        return await apiClient(original);
       } catch (refreshError) {
-        pendingRequests.forEach((cb) => cb(null));
+        // The session was renewed and only the repeated request failed; that call handled its own error
+        if (refreshed) return Promise.reject(refreshError);
+
+        const signedOut = isSessionRejected(refreshError);
+        pendingRequests.forEach((cb) => cb(null, signedOut));
         pendingRequests = [];
-        await useAuthStore.getState().logoutLocal();
+        if (signedOut) {
+          await useAuthStore.getState().logoutLocal();
+        } else {
+          queueForRetry(refreshError as AxiosError, original);
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
@@ -104,21 +137,7 @@ apiClient.interceptors.response.use(
     }
 
     // Queue mutating requests when offline/network fails so financial records are never lost
-    if (
-      !error.response &&
-      original &&
-      !original._queueOwner &&
-      canQueueOffline(original.method ?? '', original.url ?? '')
-    ) {
-      enqueueMutation(
-        original.method?.toUpperCase() as 'POST' | 'PUT',
-        original.url ?? '',
-        original.data,
-        String(original.headers['X-Idempotency-Key'] ?? generateUuid()),
-        tokenUserId(String(original.headers.Authorization ?? '')),
-      );
-      (error as AxiosError & { queuedOffline?: boolean }).queuedOffline = true;
-    }
+    if (!error.response && original) queueForRetry(error, original);
 
     return Promise.reject(error);
   },

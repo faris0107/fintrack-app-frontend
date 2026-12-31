@@ -7,6 +7,7 @@ import { AppButton } from '../../components/ui/AppButton';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -14,7 +15,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { reportSaveError } from '../../utils/apiError';
 import { formatLocalDate } from '../../utils/date';
-import { dayToIso, localDay, optionalText } from '../../utils/forms';
+import { dayToIso, isoToDay, localDay, optionalText, validateReason } from '../../utils/forms';
 
 export const LentScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -135,6 +136,36 @@ export const LentScreen: React.FC = () => {
                 />
               </View>
             )}
+            <RecordActions
+              edit={{
+                formTitle: 'Edit Lent Money',
+                endpoint: `/lent/${item.id}`,
+                fields: [
+                  { key: 'person', label: 'Lent To', type: 'text', maxLength: 120, initial: item.personName },
+                  { key: 'amount', label: 'Original Amount', type: 'amount', initial: String(item.originalAmount) },
+                  {
+                    key: 'due',
+                    label: 'Expected Return',
+                    type: 'date',
+                    initial: isoToDay(item.expectedReturnDate),
+                  },
+                  { key: 'changeReason', label: 'Reason for Change', type: 'text', maxLength: 500 },
+                ],
+                validate: (v) => validateReason(v.changeReason),
+                toPayload: (v) => ({
+                  personName: v.person.trim(),
+                  originalAmount: Number(v.amount),
+                  expectedReturnDate:
+                    v.due === isoToDay(item.expectedReturnDate) ? undefined : dayToIso(v.due),
+                  changeReason: v.changeReason.trim(),
+                }),
+              }}
+              remove={{
+                endpoint: `/lent/${item.id}`,
+                title: 'Delete Lent Money',
+                message: `Delete the record for ${item.personName}, including its collections?`,
+              }}
+            />
           </AppCard>
         )}
       />

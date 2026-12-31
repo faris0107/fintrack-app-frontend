@@ -2,14 +2,17 @@ import React from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
+import { parseBankSmsLocally } from '../../services/smsParser';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { formatLocalDate } from '../../utils/date';
+import { dayToIso, localDay } from '../../utils/forms';
 
 export const DraftsScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -40,13 +43,37 @@ export const DraftsScreen: React.FC = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
+      <AddRecord
+        buttonTitle="+ Paste Bank or UPI SMS"
+        formTitle="Draft from SMS"
+        endpoint="/drafts"
+        fields={[
+          {
+            key: 'sms',
+            label: 'Message',
+            type: 'multiline',
+            placeholder: 'Rs. 450 debited from A/c XX1234 to Zomato...',
+          },
+          { key: 'date', label: 'Date', type: 'date', initial: localDay() },
+        ]}
+        validate={(v): Record<string, string> =>
+          parseBankSmsLocally(v.sms)?.draftType === 'EXPENSE'
+            ? {}
+            : { sms: 'No spending found. Paste a message about money you paid.' }
+        }
+        toPayload={(v) => ({
+          source: 'SMS',
+          ...parseBankSmsLocally(v.sms),
+          transactionDate: dayToIso(v.date),
+        })}
+      />
       <FlatList
         data={data ?? []}
         keyExtractor={(item: any) => item.id}
         ListEmptyComponent={
           <EmptyState
             title="No Pending Drafts"
-            description="Parsed UPI/SMS transaction drafts appear here for your approval."
+            description="Paste a bank or UPI message and it appears here for your approval."
           />
         }
         renderItem={({ item }: any) => (

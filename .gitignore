@@ -10,3 +10,8 @@ ios/build/
 *.apk
 *.aab
 *.log
+
+# Release signing keys
+*.jks
+*.keystore
+!android/app/debug.keystore

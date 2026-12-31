@@ -5,6 +5,7 @@ import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
+import { RecordActions } from '../../components/ui/RecordActions';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
@@ -79,6 +80,22 @@ export const InvestmentsScreen: React.FC = () => {
             <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
               {item.investmentType} • Invested: {formatCurrency(item.investedAmount, currencyCode, currencySymbol)}
             </Text>
+            <RecordActions
+              edit={{
+                buttonTitle: 'Update Value',
+                formTitle: 'Update Current Value',
+                endpoint: `/investments/${item.id}/value`,
+                fields: [
+                  { key: 'value', label: 'Current Value', type: 'amount', initial: String(item.currentValue) },
+                ],
+                toPayload: (v) => ({ currentValue: Number(v.value) }),
+              }}
+              remove={{
+                endpoint: `/investments/${item.id}`,
+                title: 'Delete Investment',
+                message: `Delete "${item.title}"?`,
+              }}
+            />
           </AppCard>
         )}
       />

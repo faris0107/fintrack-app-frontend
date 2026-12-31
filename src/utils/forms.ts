@@ -27,6 +27,16 @@ export function dayToIso(day: string): string {
   return `${day}T12:00:00.000Z`;
 }
 
+/** Calendar day of a stored timestamp on this device. */
+export function isoToDay(iso: string): string {
+  return localDay(0, new Date(iso));
+}
+
+/** The backend requires a reason of at least 3 characters when a loan is changed. */
+export function validateReason(reason: string): Record<string, string> {
+  return reason.trim().length < 3 ? { changeReason: 'Enter at least 3 characters' } : {};
+}
+
 export function dayTimeToIso(day: string, time: string): string {
   const [y, m, d] = day.split('-').map(Number);
   const [h, min] = time.split(':').map(Number);
