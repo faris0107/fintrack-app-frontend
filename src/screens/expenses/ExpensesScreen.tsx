@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AddRecord } from '../../components/ui/AddRecord';
 import { AppButton } from '../../components/ui/AppButton';
@@ -17,16 +17,27 @@ import { formatCurrency } from '../../utils/currency';
 import { formatLocalDate } from '../../utils/date';
 import { dayToIso, FormField, FormValues, isoToDay, localDay } from '../../utils/forms';
 
+const PAGE_SIZE = 30;
+
 export const ExpensesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
   const { currencyCode, currencySymbol, timezone } = useSettingsStore();
   const [search, setSearch] = useState('');
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['expenses', search],
-    queryFn: async () => (await apiClient.get(`/expenses?search=${encodeURIComponent(search)}`)).data,
-    placeholderData: (previous) => previous,
-  });
+  const { data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } =
+    useInfiniteQuery({
+      queryKey: ['expenses', search],
+      queryFn: async ({ pageParam }) =>
+        (await apiClient.get('/expenses', { params: { search, page: pageParam, limit: PAGE_SIZE } })).data,
+      initialPageParam: 1,
+      getNextPageParam: (last: any) => last.nextPage ?? undefined,
+      placeholderData: keepPreviousData,
+    });
+  // An expense added on another device between two pages can appear in both
+  const items = useMemo(
+    () => [...new Map((data?.pages ?? []).flatMap((p: any) => p.items).map((i: any) => [i.id, i])).values()],
+    [data],
+  );
 
   const { data: categories } = useQuery({
     queryKey: ['expense-categories'],
@@ -89,7 +100,7 @@ export const ExpensesScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
   };
 
   if (isLoading) return <LoadingState message="Loading expenses..." />;
-  if (isError) return <ErrorState message="Failed to load expenses." onRetry={refetch} />;
+  if (isError && !data) return <ErrorState message="Failed to load expenses." onRetry={refetch} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
@@ -149,8 +160,22 @@ export const ExpensesScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       />
 
       <FlatList
-        data={data?.items ?? []}
+        data={items}
         keyExtractor={(item: any) => item.id}
+        onEndReachedThreshold={0.5}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
+        }}
+        ListFooterComponent={
+          hasNextPage ? (
+            <AppButton
+              title={isFetchNextPageError ? 'Could Not Load More. Try Again' : 'Load More'}
+              variant="outline"
+              loading={isFetchingNextPage}
+              onPress={() => void fetchNextPage()}
+            />
+          ) : null
+        }
         ListEmptyComponent={
           <EmptyState
             title="No Expenses Yet"

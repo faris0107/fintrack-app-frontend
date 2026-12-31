@@ -28,7 +28,11 @@ export interface AddRecordProps {
   toPayload: (values: FormValues) => object;
   /** Cross-field checks; returns errors by field key. */
   validate?: (values: FormValues) => Record<string, string>;
-  method?: 'post' | 'put';
+  method?: 'post' | 'put' | 'delete';
+  /** Text above the fields. */
+  description?: string;
+  saveLabel?: string;
+  destructive?: boolean;
   /** Smaller outlined button that shares a row with others. */
   compact?: boolean;
   onSaved?: (saved: any) => void;
@@ -46,6 +50,9 @@ export const AddRecord: React.FC<AddRecordProps> = ({
   toPayload,
   validate,
   method = 'post',
+  description,
+  saveLabel = 'Save',
+  destructive = false,
   compact = false,
   onSaved,
   initiallyOpen = false,
@@ -64,7 +71,11 @@ export const AddRecord: React.FC<AddRecordProps> = ({
   };
 
   const mutation = useMutation({
-    mutationFn: async (payload: object) => (await apiClient[method](endpoint, payload)).data,
+    mutationFn: async (payload: object) =>
+      (method === 'delete'
+        ? await apiClient.delete(endpoint, { data: payload })
+        : await apiClient[method](endpoint, payload)
+      ).data,
     // Let the request run (and be queued by the API client) even when the device is offline
     networkMode: 'always',
     onSuccess: (saved) => {
@@ -188,7 +199,10 @@ export const AddRecord: React.FC<AddRecordProps> = ({
         placeholder={f.placeholder}
         maxLength={f.maxLength}
         multiline={f.type === 'multiline'}
-        keyboardType={f.type === 'amount' ? 'numeric' : 'default'}
+        secureTextEntry={f.input === 'password'}
+        autoCapitalize={f.input === 'code' ? 'characters' : f.input ? 'none' : undefined}
+        autoCorrect={f.input ? false : undefined}
+        keyboardType={f.type === 'amount' ? 'numeric' : f.input === 'email' ? 'email-address' : 'default'}
       />
     );
   };
@@ -209,12 +223,21 @@ export const AddRecord: React.FC<AddRecordProps> = ({
           style={styles.backdrop}>
           <View style={[styles.card, { backgroundColor: colors.surface }]}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>{formTitle}</Text>
+            {!!description && (
+              <Text style={[styles.description, { color: colors.textSecondary }]}>{description}</Text>
+            )}
             <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll}>
               {fields.filter((f) => !f.visibleWhen || f.visibleWhen(values)).map(renderField)}
             </ScrollView>
             <View style={styles.actions}>
               <AppButton title="Cancel" variant="outline" onPress={close} style={{ flex: 1 }} />
-              <AppButton title="Save" loading={mutation.isPending} onPress={save} style={{ flex: 1 }} />
+              <AppButton
+                title={saveLabel}
+                variant={destructive ? 'danger' : 'primary'}
+                loading={mutation.isPending}
+                onPress={save}
+                style={{ flex: 1 }}
+              />
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -227,6 +250,7 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   card: { maxHeight: '90%', padding: Spacing.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   title: { fontSize: 18, fontWeight: '800', marginBottom: Spacing.md },
+  description: { fontSize: 13, marginTop: -8, marginBottom: Spacing.md },
   scroll: { flexGrow: 0, flexShrink: 1 },
   field: { marginBottom: Spacing.md },
   label: { fontSize: 13, fontWeight: '600', marginBottom: 6 },

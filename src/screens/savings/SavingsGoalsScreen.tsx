@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateV
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
+import { apiErrorMessage } from '../../utils/apiError';
 import { formatCurrency } from '../../utils/currency';
 
 export const SavingsGoalsScreen: React.FC = () => {
@@ -40,7 +41,8 @@ export const SavingsGoalsScreen: React.FC = () => {
   const contributeMutation = useMutation({
     mutationFn: async ({ id, amount }: { id: string; amount: number }) =>
       (await apiClient.post(`/savings/${id}/contribute`, { amount })).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['savings-goals'] }),
+    onSuccess: () => void qc.invalidateQueries(),
+    onError: (err) => Alert.alert('Error', apiErrorMessage(err, 'Could not add to this goal.')),
   });
 
   if (isLoading) return <LoadingState message="Loading savings goals..." />;
@@ -69,6 +71,7 @@ export const SavingsGoalsScreen: React.FC = () => {
             <AppButton
               title="+ Add ₹1,000"
               variant="outline"
+              disabled={contributeMutation.isPending}
               onPress={() => contributeMutation.mutate({ id: item.id, amount: 1000 })}
               style={{ marginTop: Spacing.sm }}
             />

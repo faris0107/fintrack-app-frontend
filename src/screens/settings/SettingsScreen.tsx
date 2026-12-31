@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
+import { AccountCard } from './AccountCard';
+import { BackupCard } from './BackupCard';
 import { AppCard } from '../../components/ui/AppCard';
 import { ConfirmDialog } from '../../components/ui/StateViews';
 import { currentFcmToken } from '../../services/fcm';
@@ -47,15 +49,6 @@ export const SettingsScreen: React.FC = () => {
       if (!reportSaveError(err, 'Could not change this setting.')) {
         settings.updateSettings({ hideNotificationPreviews: !hide });
       }
-    }
-  };
-
-  const handleBackup = async () => {
-    try {
-      const res = await apiClient.post('/backups/create');
-      Alert.alert('Backup Created', `Encrypted snapshot saved (${res.data.history.fileName}).`);
-    } catch {
-      Alert.alert('Backup Failed', 'Could not create encrypted backup.');
     }
   };
 
@@ -131,10 +124,8 @@ export const SettingsScreen: React.FC = () => {
         </Text>
       </AppCard>
 
-      <AppCard>
-        <Text style={[styles.section, { color: colors.textPrimary }]}>Backup & Data Protection</Text>
-        <AppButton title="Create Encrypted Cloud Backup" onPress={handleBackup} />
-      </AppCard>
+      <BackupCard />
+      <AccountCard />
 
       <AppButton title="Logout" variant="danger" onPress={() => setConfirmLogout(true)} />
 

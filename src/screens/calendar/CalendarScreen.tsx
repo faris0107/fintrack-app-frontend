@@ -11,12 +11,12 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
-import { dayToIso, optionalText } from '../../utils/forms';
+import { dayToIso, isoToDay, localDay, optionalText } from '../../utils/forms';
 
 export const CalendarScreen: React.FC = () => {
   const { colors } = useTheme();
   const { currencyCode, currencySymbol } = useSettingsStore();
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState(localDay());
 
   const { data: events, isLoading } = useQuery({
     queryKey: ['calendar-events'],
@@ -26,14 +26,14 @@ export const CalendarScreen: React.FC = () => {
   const markedDates = useMemo(() => {
     const marks: Record<string, any> = {};
     for (const ev of events ?? []) {
-      const dateKey = String(ev.eventDate).slice(0, 10);
+      const dateKey = isoToDay(ev.eventDate);
       marks[dateKey] = { marked: true, dotColor: ev.colorHex || colors.primary };
     }
     marks[selectedDate] = { ...(marks[selectedDate] ?? {}), selected: true, selectedColor: colors.primary };
     return marks;
   }, [events, selectedDate, colors.primary]);
 
-  const dayEvents = (events ?? []).filter((e: any) => String(e.eventDate).slice(0, 10) === selectedDate);
+  const dayEvents = (events ?? []).filter((e: any) => isoToDay(e.eventDate) === selectedDate);
 
   if (isLoading) return <LoadingState message="Loading financial calendar..." />;
 

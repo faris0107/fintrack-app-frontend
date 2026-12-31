@@ -13,7 +13,56 @@ import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { formatLocalDate } from '../../utils/date';
-import { dayToIso, isoToDay, localDay, optionalText } from '../../utils/forms';
+import { dayToIso, FormField, FormValues, isoToDay, localDay, optionalText } from '../../utils/forms';
+
+const INCOME_TYPES = [
+  { value: 'BONUS', label: 'Bonus' },
+  { value: 'FREELANCE', label: 'Freelance' },
+  { value: 'INTEREST', label: 'Interest' },
+  { value: 'RENT', label: 'Rent' },
+  { value: 'GIFT', label: 'Gift' },
+  { value: 'REFUND', label: 'Refund' },
+  { value: 'OTHER', label: 'Other' },
+];
+
+const incomeLabel = (type: string) => INCOME_TYPES.find((t) => t.value === type)?.label ?? type;
+
+const incomeFields = (income?: any): FormField[] => [
+  {
+    key: 'title',
+    label: 'Title',
+    type: 'text',
+    placeholder: 'Diwali Bonus',
+    maxLength: 120,
+    initial: income?.title,
+  },
+  { key: 'amount', label: 'Amount', type: 'amount', initial: income ? String(income.amount) : '' },
+  {
+    key: 'type',
+    label: 'Type',
+    type: 'choice',
+    initial: income?.incomeType ?? 'BONUS',
+    options:
+      income && !INCOME_TYPES.some((t) => t.value === income.incomeType)
+        ? [...INCOME_TYPES, { value: income.incomeType, label: income.incomeType }]
+        : INCOME_TYPES,
+  },
+  {
+    key: 'date',
+    label: 'Date Received',
+    type: 'date',
+    initial: income ? isoToDay(income.receivedDate) : localDay(),
+  },
+  { key: 'notes', label: 'Notes', type: 'multiline', optional: true, initial: income?.notes ?? '' },
+];
+
+const incomePayload = (v: FormValues) => ({
+  title: v.title.trim(),
+  amount: Number(v.amount),
+  incomeType: v.type,
+  receivedDate: dayToIso(v.date),
+  notes: v.notes.trim(),
+});
 
 export const SalaryScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -69,11 +118,57 @@ export const SalaryScreen: React.FC = () => {
           notes: optionalText(v.notes),
         })}
       />
+      <AddRecord
+        buttonTitle="+ Add Other Income"
+        formTitle="Other Income"
+        endpoint="/salary/income"
+        fields={incomeFields()}
+        toPayload={incomePayload}
+      />
       <FlatList
         data={data?.salaries ?? []}
         keyExtractor={(item: any) => item.id}
         ListEmptyComponent={
           <EmptyState title="No Salary Records" description="Add your expected monthly salary." />
+        }
+        ListFooterComponent={
+          data?.additionalIncome?.length ? (
+            <View>
+              <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 16, marginVertical: 8 }}>
+                Other Income
+              </Text>
+              {data.additionalIncome.map((income: any) => (
+                <AppCard key={income.id}>
+                  <View style={styles.row}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 16 }}>
+                        {income.title}
+                      </Text>
+                      <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
+                        {incomeLabel(income.incomeType)} • {formatLocalDate(income.receivedDate, timezone)}
+                      </Text>
+                    </View>
+                    <Text style={{ color: colors.income, fontWeight: '800', fontSize: 16 }}>
+                      {formatCurrency(income.amount, currencyCode, currencySymbol)}
+                    </Text>
+                  </View>
+                  <RecordActions
+                    edit={{
+                      formTitle: 'Edit Income',
+                      endpoint: `/salary/income/${income.id}`,
+                      fields: incomeFields(income),
+                      toPayload: incomePayload,
+                    }}
+                    remove={{
+                      endpoint: `/salary/income/${income.id}`,
+                      title: 'Delete Income',
+                      message: `Delete "${income.title}"?`,
+                    }}
+                  />
+                </AppCard>
+              ))}
+            </View>
+          ) : null
         }
         renderItem={({ item }: any) => (
           <AppCard>

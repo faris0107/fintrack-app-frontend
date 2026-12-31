@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
 import { ErrorState, LoadingState } from '../../components/ui/StateViews';
@@ -34,6 +35,13 @@ export const NetWorthScreen: React.FC = () => {
   }
 
   const nw = summaryQ.data;
+  const breakdown = [
+    { label: 'Cash & Bank', value: nw.cashBalance },
+    { label: 'Savings Goals', value: nw.savingsTotal },
+    { label: 'Investments', value: nw.investmentsTotal },
+    { label: 'Lent to Others', value: nw.lentReceivable },
+    { label: 'Borrowed', value: -nw.borrowedPayable },
+  ];
   const plan = payoffQ.data;
 
   return (
@@ -49,6 +57,39 @@ export const NetWorthScreen: React.FC = () => {
           Assets: {formatCurrency(nw.totalAssets, currencyCode, currencySymbol)} • Liabilities:{' '}
           {formatCurrency(nw.borrowedPayable, currencyCode, currencySymbol)}
         </Text>
+      </AppCard>
+
+      <AppCard>
+        {breakdown.map((row) => (
+          <View key={row.label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
+            <Text style={{ color: colors.textSecondary }}>{row.label}</Text>
+            <Text style={{ color: row.value < 0 ? colors.expense : colors.textPrimary, fontWeight: '700' }}>
+              {formatCurrency(row.value, currencyCode, currencySymbol)}
+            </Text>
+          </View>
+        ))}
+        <Text style={{ color: colors.textSecondary, fontSize: 12, marginVertical: 8 }}>
+          {nw.cashBalance < 0
+            ? 'Cash is below zero because the app only knows the income you entered. Set the amount you really have to correct it.'
+            : 'Cash is worked out from your records. If it differs from what you really have, correct it here.'}
+        </Text>
+        <AddRecord
+          buttonTitle="Set Actual Cash"
+          formTitle="Cash & Bank Balance Now"
+          description="The total you have in cash and bank accounts right now, without savings goals and investments listed in the app."
+          endpoint="/net-worth/cash"
+          method="put"
+          fields={[
+            {
+              key: 'cash',
+              label: 'Amount',
+              type: 'amount',
+              allowZero: true,
+              initial: nw.cashBalance > 0 ? String(nw.cashBalance) : '',
+            },
+          ]}
+          toPayload={(v) => ({ actualCash: Number(v.cash) })}
+        />
       </AppCard>
 
       <AppCard>
