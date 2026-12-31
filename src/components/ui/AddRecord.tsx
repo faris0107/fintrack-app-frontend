@@ -1,0 +1,214 @@
+import React, { useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Calendar } from 'react-native-calendars';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '../../api/client';
+import { Radii, Spacing } from '../../theme/tokens';
+import { useTheme } from '../../theme/ThemeContext';
+import { reportSaveError } from '../../utils/apiError';
+import { FormField, FormValues, initialValues, validateFields } from '../../utils/forms';
+import { AppButton } from './AppButton';
+import { AppInput } from './AppInput';
+
+interface AddRecordProps {
+  buttonTitle: string;
+  formTitle: string;
+  endpoint: string;
+  fields: FormField[];
+  toPayload: (values: FormValues) => object;
+  /** Cross-field checks; returns errors by field key. */
+  validate?: (values: FormValues) => Record<string, string>;
+}
+
+/** Button that opens a form and posts a new record to the backend. */
+export const AddRecord: React.FC<AddRecordProps> = ({
+  buttonTitle,
+  formTitle,
+  endpoint,
+  fields,
+  toPayload,
+  validate,
+}) => {
+  const { colors } = useTheme();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState<FormValues>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [openDate, setOpenDate] = useState<string | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: async (payload: object) => (await apiClient.post(endpoint, payload)).data,
+    // Let the request run (and be queued by the API client) even when the device is offline
+    networkMode: 'always',
+    onSuccess: () => {
+      setOpen(false);
+      // A new record also changes totals, the calendar and history, so refresh everything
+      void qc.invalidateQueries();
+    },
+    onError: (err) => {
+      if (reportSaveError(err, 'Could not save. Please try again.')) setOpen(false);
+    },
+  });
+
+  const show = () => {
+    setValues(initialValues(fields));
+    setErrors({});
+    setOpenDate(null);
+    setOpen(true);
+  };
+
+  const close = () => {
+    if (!mutation.isPending) setOpen(false);
+  };
+
+  const set = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
+
+  const save = () => {
+    const fieldErrors = validateFields(fields, values);
+    const found = Object.keys(fieldErrors).length ? fieldErrors : (validate?.(values) ?? {});
+    setErrors(found);
+    if (!Object.keys(found).length) mutation.mutate(toPayload(values));
+  };
+
+  const renderField = (f: FormField) => {
+    const value = values[f.key] ?? '';
+    const label = f.optional ? `${f.label} (Optional)` : f.label;
+    const error = errors[f.key];
+
+    if (f.type === 'toggle') {
+      return (
+        <View key={f.key} style={styles.toggle}>
+          <Text style={{ color: colors.textPrimary, flex: 1 }}>{f.label}</Text>
+          <Switch
+            accessibilityLabel={f.label}
+            value={value === 'true'}
+            onValueChange={(v) => set(f.key, String(v))}
+          />
+        </View>
+      );
+    }
+
+    if (f.type === 'choice' || f.type === 'date') {
+      return (
+        <View key={f.key} style={styles.field}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+          {f.type === 'choice' ? (
+            <View style={styles.chips}>
+              {f.options.map((o) => {
+                const active = o.value === value;
+                return (
+                  <TouchableOpacity
+                    key={o.value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => set(f.key, active && f.optional ? '' : o.value)}
+                    style={[
+                      styles.chip,
+                      {
+                        borderColor: colors.border,
+                        backgroundColor: active ? colors.primary : colors.surfaceElevated,
+                      },
+                    ]}>
+                    <Text style={{ color: active ? '#FFFFFF' : colors.textPrimary, fontSize: 12 }}>
+                      {o.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : (
+            <>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`${f.label} ${value}`}
+                onPress={() => setOpenDate(openDate === f.key ? null : f.key)}
+                style={[styles.date, { borderColor: error ? colors.danger : colors.border }]}>
+                <Text style={{ color: colors.textPrimary, fontSize: 15 }}>{value || 'Select date'}</Text>
+              </TouchableOpacity>
+              {openDate === f.key && (
+                <Calendar
+                  current={value || undefined}
+                  markedDates={value ? { [value]: { selected: true, selectedColor: colors.primary } } : {}}
+                  onDayPress={(day: { dateString: string }) => {
+                    set(f.key, day.dateString);
+                    setOpenDate(null);
+                  }}
+                  theme={{
+                    calendarBackground: colors.surface,
+                    dayTextColor: colors.textPrimary,
+                    monthTextColor: colors.textPrimary,
+                    todayTextColor: colors.primary,
+                    arrowColor: colors.primary,
+                    textDisabledColor: colors.textSecondary,
+                  }}
+                />
+              )}
+            </>
+          )}
+          {!!error && <Text style={[styles.error, { color: colors.danger }]}>{error}</Text>}
+        </View>
+      );
+    }
+
+    return (
+      <AppInput
+        key={f.key}
+        label={label}
+        error={error}
+        value={value}
+        onChangeText={(t) => set(f.key, t)}
+        placeholder={f.placeholder}
+        maxLength={f.maxLength}
+        multiline={f.type === 'multiline'}
+        keyboardType={f.type === 'amount' ? 'numeric' : 'default'}
+      />
+    );
+  };
+
+  return (
+    <>
+      <AppButton title={buttonTitle} onPress={show} style={{ marginBottom: Spacing.md }} />
+      <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.backdrop}>
+          <View style={[styles.card, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>{formTitle}</Text>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll}>
+              {fields.filter((f) => !f.visibleWhen || f.visibleWhen(values)).map(renderField)}
+            </ScrollView>
+            <View style={styles.actions}>
+              <AppButton title="Cancel" variant="outline" onPress={close} style={{ flex: 1 }} />
+              <AppButton title="Save" loading={mutation.isPending} onPress={save} style={{ flex: 1 }} />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </>
+  );
+};
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  card: { maxHeight: '90%', padding: Spacing.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  title: { fontSize: 18, fontWeight: '800', marginBottom: Spacing.md },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  field: { marginBottom: Spacing.md },
+  label: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
+  toggle: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radii.pill, borderWidth: 1 },
+  date: { borderWidth: 1, borderRadius: Radii.sm, paddingHorizontal: Spacing.md, paddingVertical: 12 },
+  error: { fontSize: 12, marginTop: 4 },
+  actions: { flexDirection: 'row', gap: 12, marginTop: Spacing.md },
+});

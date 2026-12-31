@@ -3,6 +3,7 @@ import { Alert, FlatList, Modal, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
@@ -11,6 +12,7 @@ import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { formatLocalDate } from '../../utils/date';
+import { dayToIso, localDay, optionalText } from '../../utils/forms';
 
 export const SalaryScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -46,6 +48,26 @@ export const SalaryScreen: React.FC = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
+      <AddRecord
+        buttonTitle="+ Add Salary"
+        formTitle="New Salary"
+        endpoint="/salary"
+        fields={[
+          { key: 'title', label: 'Title', type: 'text', initial: 'Monthly Salary', maxLength: 120 },
+          { key: 'amount', label: 'Expected Amount', type: 'amount', placeholder: '35000' },
+          { key: 'date', label: 'Expected Date', type: 'date', initial: localDay() },
+          { key: 'recurring', label: 'Repeats every month', type: 'toggle', initial: 'true' },
+          { key: 'notes', label: 'Notes', type: 'multiline', optional: true },
+        ]}
+        toPayload={(v) => ({
+          title: v.title.trim(),
+          expectedAmount: Number(v.amount),
+          expectedDate: dayToIso(v.date),
+          isRecurring: v.recurring === 'true',
+          recurringDay: Number(v.date.slice(8)),
+          notes: optionalText(v.notes),
+        })}
+      />
       <FlatList
         data={data?.salaries ?? []}
         keyExtractor={(item: any) => item.id}

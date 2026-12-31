@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppCard } from '../../components/ui/AppCard';
 import { ErrorState, LoadingState } from '../../components/ui/StateViews';
+import { exportReport } from '../../services/reportExport';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
@@ -13,6 +14,19 @@ import { formatCurrency } from '../../utils/currency';
 export const ReportsScreen: React.FC = () => {
   const { colors } = useTheme();
   const { currencyCode, currencySymbol } = useSettingsStore();
+
+  const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
+
+  const handleExport = async (format: 'pdf' | 'excel') => {
+    setExporting(format);
+    try {
+      await exportReport(format);
+    } catch {
+      Alert.alert('Export Failed', 'Could not create the report. Check your connection and try again.');
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['reports-preview'],
@@ -52,16 +66,16 @@ export const ReportsScreen: React.FC = () => {
       <View style={{ gap: 10 }}>
         <AppButton
           title="Export PDF Report"
-          onPress={() =>
-            Alert.alert('PDF Export', 'Endpoint ready: GET /api/v1/reports/export/pdf')
-          }
+          loading={exporting === 'pdf'}
+          disabled={!!exporting}
+          onPress={() => handleExport('pdf')}
         />
         <AppButton
           title="Export Excel (.xlsx) Report"
           variant="outline"
-          onPress={() =>
-            Alert.alert('Excel Export', 'Endpoint ready: GET /api/v1/reports/export/excel')
-          }
+          loading={exporting === 'excel'}
+          disabled={!!exporting}
+          onPress={() => handleExport('excel')}
         />
       </View>
     </ScrollView>

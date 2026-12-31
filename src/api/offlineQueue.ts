@@ -1,5 +1,5 @@
 import { MMKV } from 'react-native-mmkv';
-import { v4 as uuidv4 } from 'uuid';
+import { generateUuid } from '../utils/uuid';
 
 export interface QueuedMutation {
   id: string;
@@ -7,12 +7,43 @@ export interface QueuedMutation {
   url: string;
   data?: unknown;
   idempotencyKey: string;
+  /** Account that made the change; missing on items stored by earlier app versions. */
+  userId?: string;
   createdAt: string;
   retryCount: number;
 }
 
 const QUEUE_KEY = 'fintrack_offline_mutations';
 const storage = new MMKV({ id: 'fintrack-offline-queue' });
+
+// Only requests the backend can safely receive twice: it either deduplicates them by
+// X-Idempotency-Key or treats them as an update. Anything else could create duplicates
+// when the first attempt was saved but its response was lost.
+const RETRYABLE_POSTS = [
+  /^\/(expenses|salary|borrowed|lent|budgets)$/,
+  /^\/borrowed\/[^/]+\/repayments$/,
+  /^\/lent\/[^/]+\/collections$/,
+];
+
+// Auth requests contain passwords and tokens, which must never be written to this storage
+function isAuthUrl(url: string): boolean {
+  return url.startsWith('/auth/');
+}
+
+export function canQueueOffline(method: string, url: string): boolean {
+  if (isAuthUrl(url)) return false;
+  const m = method.toUpperCase();
+  return m === 'PUT' || (m === 'POST' && RETRYABLE_POSTS.some((re) => re.test(url)));
+}
+
+/** Removes login/registration requests that earlier app versions stored with their passwords. */
+export function purgeQueuedAuthRequests(): void {
+  const queue = getOfflineQueue();
+  const kept = queue.filter((q) => !isAuthUrl(q.url));
+  if (kept.length !== queue.length) {
+    storage.set(QUEUE_KEY, JSON.stringify(kept));
+  }
+}
 
 export function getOfflineQueue(): QueuedMutation[] {
   const raw = storage.getString(QUEUE_KEY);
@@ -28,21 +59,31 @@ export function enqueueMutation(
   method: QueuedMutation['method'],
   url: string,
   data?: unknown,
-  idempotencyKey = uuidv4(),
+  idempotencyKey = generateUuid(),
+  userId?: string,
 ): QueuedMutation {
   const queue = getOfflineQueue();
   const item: QueuedMutation = {
-    id: uuidv4(),
+    id: generateUuid(),
     method,
     url,
     data,
     idempotencyKey,
+    userId,
     createdAt: new Date().toISOString(),
     retryCount: 0,
   };
   queue.push(item);
   storage.set(QUEUE_KEY, JSON.stringify(queue));
   return item;
+}
+
+/** Assigns items stored by earlier app versions to the account already signed in at app start. */
+export function claimUntaggedMutations(userId: string): void {
+  const queue = getOfflineQueue();
+  if (queue.some((q) => !q.userId)) {
+    storage.set(QUEUE_KEY, JSON.stringify(queue.map((q) => (q.userId ? q : { ...q, userId }))));
+  }
 }
 
 export function removeQueuedMutation(id: string): void {

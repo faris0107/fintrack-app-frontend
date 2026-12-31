@@ -3,12 +3,14 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatLocalDateTime } from '../../utils/date';
+import { dayTimeToIso, localDay, optionalText } from '../../utils/forms';
 
 export const RemindersScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -35,6 +37,26 @@ export const RemindersScreen: React.FC = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
+      <AddRecord
+        buttonTitle="+ Add Reminder"
+        formTitle="New Reminder"
+        endpoint="/reminders"
+        fields={[
+          { key: 'title', label: 'Title', type: 'text', maxLength: 160 },
+          { key: 'date', label: 'Date', type: 'date', initial: localDay(1) },
+          { key: 'time', label: 'Time (24-hour)', type: 'time', initial: '09:00' },
+          { key: 'description', label: 'Description', type: 'multiline', optional: true },
+        ]}
+        validate={(v): Record<string, string> =>
+          new Date(dayTimeToIso(v.date, v.time)) <= new Date() ? { time: 'Choose a time in the future' } : {}
+        }
+        toPayload={(v) => ({
+          reminderType: 'CUSTOM',
+          title: v.title.trim(),
+          description: optionalText(v.description),
+          scheduledAt: dayTimeToIso(v.date, v.time),
+        })}
+      />
       <FlatList
         data={data ?? []}
         keyExtractor={(item: any) => item.id}

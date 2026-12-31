@@ -1,6 +1,6 @@
 import ReactNativeBiometrics, { BiometryTypes } from 'react-native-biometrics';
 
-const rnBiometrics = new ReactNativeBiometrics({ allowDeviceCredentials: false });
+const rnBiometrics = new ReactNativeBiometrics({ allowDeviceCredentials: true });
 
 export interface BiometricSupport {
   available: boolean;

@@ -3,12 +3,14 @@ import { ScrollView, Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
+import { dayToIso, optionalText } from '../../utils/forms';
 
 export const CalendarScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -47,6 +49,24 @@ export const CalendarScreen: React.FC = () => {
         }}
       />
       <View style={{ padding: Spacing.md }}>
+        <AddRecord
+          buttonTitle="+ Add Event"
+          formTitle="New Calendar Event"
+          endpoint="/calendar/events"
+          fields={[
+            { key: 'title', label: 'Title', type: 'text', maxLength: 160 },
+            { key: 'date', label: 'Date', type: 'date', initial: selectedDate },
+            { key: 'amount', label: 'Amount', type: 'amount', optional: true },
+            { key: 'description', label: 'Description', type: 'multiline', optional: true },
+          ]}
+          toPayload={(v) => ({
+            eventType: 'CUSTOM_REMINDER',
+            title: v.title.trim(),
+            eventDate: dayToIso(v.date),
+            amount: v.amount.trim() ? Number(v.amount) : undefined,
+            description: optionalText(v.description),
+          })}
+        />
         <Text style={{ color: colors.textPrimary, fontWeight: '700', marginBottom: 8 }}>
           Events on {selectedDate}
         </Text>

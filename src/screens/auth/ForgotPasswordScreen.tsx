@@ -5,6 +5,7 @@ import { AppButton } from '../../components/ui/AppButton';
 import { AppInput } from '../../components/ui/AppInput';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
+import { apiErrorMessage } from '../../utils/apiError';
 
 export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors } = useTheme();
@@ -20,10 +21,10 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
     try {
       const res = await apiClient.post('/auth/forgot-password', { email: email.trim() });
       Alert.alert('Request Sent', res.data.message, [
-        { text: 'OK', onPress: () => navigation.goBack() },
+        { text: 'OK', onPress: () => navigation.navigate('ResetPassword') },
       ]);
-    } catch {
-      Alert.alert('Error', 'Unable to process password reset request right now.');
+    } catch (err) {
+      Alert.alert('Error', apiErrorMessage(err, 'Unable to process password reset request right now.'));
     } finally {
       setLoading(false);
     }
@@ -35,7 +36,7 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
       contentContainerStyle={styles.scroll}>
       <Text style={[styles.heading, { color: colors.textPrimary }]}>Reset Password</Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        Enter your email address to receive a password reset link.
+        Enter your email address to receive a password reset code.
       </Text>
       <AppInput
         label="Email"
@@ -45,7 +46,13 @@ export const ForgotPasswordScreen: React.FC<{ navigation: any }> = ({ navigation
         onChangeText={setEmail}
         placeholder="alex@example.com"
       />
-      <AppButton title="Send Reset Link" loading={loading} onPress={handleSubmit} />
+      <AppButton title="Send Reset Code" loading={loading} onPress={handleSubmit} />
+      <AppButton
+        title="I Already Have a Code"
+        variant="outline"
+        onPress={() => navigation.navigate('ResetPassword')}
+        style={{ marginTop: Spacing.sm }}
+      />
     </ScrollView>
   );
 };

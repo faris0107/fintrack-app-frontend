@@ -12,25 +12,32 @@ export const BiometricLockScreen: React.FC = () => {
   const setLocked = useAuthStore((s) => s.setLocked);
   const logoutLocal = useAuthStore((s) => s.logoutLocal);
   const biometricEnabled = useSettingsStore((s) => s.biometricEnabled);
-  const faceIdEnabled = useSettingsStore((s) => s.faceIdEnabled);
-  const [status, setStatus] = useState('Authentication required to access your finances');
+  const [status, setStatus] = useState(
+    biometricEnabled
+      ? 'Authentication required to access your finances'
+      : 'Biometric unlock is turned off. Sign in with your password.',
+  );
 
   const triggerBiometric = async () => {
-    const support = await checkBiometricSupport();
-    if (!support.available || (!biometricEnabled && !faceIdEnabled)) {
-      setStatus('Biometric authentication is disabled or unavailable. Sign in with password.');
-      return;
-    }
-    const ok = await authenticateWithBiometrics('Unlock FinTrack');
-    if (ok) {
-      setLocked(false);
-    } else {
-      setStatus('Biometric check cancelled or failed. Try again or use password.');
+    try {
+      const support = await checkBiometricSupport();
+      if (!support.available) {
+        setStatus('Biometric authentication is unavailable on this device. Use password instead.');
+        return;
+      }
+      const ok = await authenticateWithBiometrics('Unlock FinTrack');
+      if (ok) {
+        setLocked(false);
+      } else {
+        setStatus('Biometric check cancelled or failed. Try again or use password.');
+      }
+    } catch {
+      setStatus('Unable to start biometric prompt. Try again or use password.');
     }
   };
 
   useEffect(() => {
-    void triggerBiometric();
+    if (biometricEnabled) void triggerBiometric();
   }, []);
 
   return (
@@ -38,8 +45,12 @@ export const BiometricLockScreen: React.FC = () => {
       <Text style={[styles.title, { color: colors.textPrimary }]}>FinTrack Locked</Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{status}</Text>
       <View style={styles.actions}>
-        <AppButton title="Unlock with Biometrics" onPress={triggerBiometric} />
-        <AppButton title="Use Password Instead" variant="outline" onPress={logoutLocal} />
+        {biometricEnabled && <AppButton title="Unlock with Biometrics" onPress={triggerBiometric} />}
+        <AppButton
+          title={biometricEnabled ? 'Use Password Instead' : 'Sign In with Password'}
+          variant={biometricEnabled ? 'outline' : 'primary'}
+          onPress={logoutLocal}
+        />
       </View>
     </View>
   );

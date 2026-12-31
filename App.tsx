@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Alert, AppState } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { flushOfflineQueue } from './src/api/client';
+import { claimUntaggedOfflineEntries, flushOfflineQueue } from './src/api/client';
 import { LoadingState } from './src/components/ui/StateViews';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { initFcmPushNotifications } from './src/services/fcm';
@@ -21,12 +21,19 @@ const queryClient = new QueryClient({
   },
 });
 
+async function syncOfflineQueue(): Promise<void> {
+  const { synced } = await flushOfflineQueue();
+  if (synced > 0) await queryClient.invalidateQueries();
+}
+
 const AppShell: React.FC = () => {
   const { isHydrated, hydrate, isAuthenticated, setLocked } = useAuthStore();
   const requireAuthOnReopen = useSettingsStore((s) => s.requireAuthOnReopen);
 
   useEffect(() => {
-    void hydrate();
+    void claimUntaggedOfflineEntries()
+      .catch(() => {})
+      .then(hydrate);
     void createDefaultChannels();
 
     const sec = checkDeviceSecurity();
@@ -39,7 +46,12 @@ const AppShell: React.FC = () => {
   }, [hydrate]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      // Don't let the next account see data cached for the previous one
+      queryClient.clear();
+      return;
+    }
+    void syncOfflineQueue();
     let cleanup: (() => void) | undefined;
     void initFcmPushNotifications('primary-mobile-device')
       .then((unsub) => {
@@ -54,7 +66,7 @@ const AppShell: React.FC = () => {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void flushOfflineQueue();
+        void syncOfflineQueue();
       }
       if (state === 'background' && isAuthenticated && requireAuthOnReopen) {
         setLocked(true);

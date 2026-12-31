@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, FlatList, Modal, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Modal, StyleSheet, Text, View } from 'react-native';
 import Share from 'react-native-share';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { AppButton } from '../../components/ui/AppButton';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { AppInput } from '../../components/ui/AppInput';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews';
@@ -11,7 +12,9 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { Spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
+import { reportSaveError } from '../../utils/apiError';
 import { formatLocalDate } from '../../utils/date';
+import { dayToIso, localDay, optionalText } from '../../utils/forms';
 
 export const LentScreen: React.FC = () => {
   const { colors } = useTheme();
@@ -42,8 +45,12 @@ export const LentScreen: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['lent-records'] });
       qc.invalidateQueries({ queryKey: ['dashboard-summary'] });
     },
+    networkMode: 'always',
     onError: (err: any) => {
-      Alert.alert('Collection Error', err?.response?.data?.message || 'Could not record collection');
+      if (!reportSaveError(err, 'Could not record collection')) return;
+      setCollectId(null);
+      setCollectAmount('');
+      setCollectNotes('');
     },
   });
 
@@ -52,6 +59,32 @@ export const LentScreen: React.FC = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: Spacing.md }}>
+      <AddRecord
+        buttonTitle="+ Add Lent Money"
+        formTitle="Money Lent"
+        endpoint="/lent"
+        fields={[
+          { key: 'person', label: 'Lent To', type: 'text', placeholder: 'Name', maxLength: 120 },
+          { key: 'amount', label: 'Amount', type: 'amount', placeholder: '5000' },
+          { key: 'date', label: 'Lent Date', type: 'date', initial: localDay() },
+          { key: 'due', label: 'Expected Return', type: 'date', initial: localDay(30) },
+          { key: 'reason', label: 'Reason', type: 'text', maxLength: 255 },
+          { key: 'contact', label: 'Contact', type: 'text', optional: true, maxLength: 120 },
+          { key: 'notes', label: 'Notes', type: 'multiline', optional: true },
+        ]}
+        validate={(v): Record<string, string> =>
+          v.due < v.date ? { due: 'Must be on or after the lent date' } : {}
+        }
+        toPayload={(v) => ({
+          personName: v.person.trim(),
+          originalAmount: Number(v.amount),
+          lentDate: dayToIso(v.date),
+          expectedReturnDate: dayToIso(v.due),
+          reason: v.reason.trim(),
+          contactInfo: optionalText(v.contact),
+          notes: optionalText(v.notes),
+        })}
+      />
       <FlatList
         data={data ?? []}
         keyExtractor={(item: any) => item.id}

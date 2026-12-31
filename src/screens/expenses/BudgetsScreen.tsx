@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
+import { AddRecord } from '../../components/ui/AddRecord';
 import { AppCard } from '../../components/ui/AppCard';
 import { ErrorState, LoadingState } from '../../components/ui/StateViews';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -20,6 +21,11 @@ export const BudgetsScreen: React.FC = () => {
       (await apiClient.get(`/budgets?year=${now.getUTCFullYear()}&month=${now.getUTCMonth() + 1}`)).data,
   });
 
+  const { data: categories } = useQuery({
+    queryKey: ['expense-categories'],
+    queryFn: async () => (await apiClient.get('/expenses/categories')).data,
+  });
+
   if (isLoading) return <LoadingState message="Loading monthly budgets..." />;
   if (isError || !data) return <ErrorState message="Could not load budgets." onRetry={refetch} />;
 
@@ -35,6 +41,42 @@ export const BudgetsScreen: React.FC = () => {
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ padding: Spacing.md }}>
+      <AddRecord
+        buttonTitle={s.overallLimit > 0 ? 'Edit Budget / Add Category Limit' : '+ Set Monthly Budget'}
+        formTitle="This Month's Budget"
+        endpoint="/budgets"
+        fields={[
+          {
+            key: 'overall',
+            label: 'Overall Limit',
+            type: 'amount',
+            placeholder: '20000',
+            initial: s.overallLimit > 0 ? String(s.overallLimit) : '',
+          },
+          {
+            key: 'category',
+            label: 'Category Limit',
+            type: 'choice',
+            optional: true,
+            options: (categories ?? []).map((c: any) => ({ value: c.id, label: c.name })),
+          },
+          {
+            key: 'categoryLimit',
+            label: 'Limit for This Category',
+            type: 'amount',
+            placeholder: '5000',
+            visibleWhen: (v) => !!v.category,
+          },
+        ]}
+        toPayload={(v) => ({
+          year: now.getUTCFullYear(),
+          month: now.getUTCMonth() + 1,
+          overallLimit: Number(v.overall),
+          categoryBudgets: v.category
+            ? [{ categoryId: v.category, limitAmount: Number(v.categoryLimit) }]
+            : undefined,
+        })}
+      />
       <AppCard>
         <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Overall Monthly Budget</Text>
         <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: '800', marginTop: 4 }}>

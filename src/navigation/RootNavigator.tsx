@@ -1,11 +1,13 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { BiometricLockScreen } from '../screens/auth/BiometricLockScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
+import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 import { BorrowedScreen } from '../screens/borrowed/BorrowedScreen';
 import { CalendarScreen } from '../screens/calendar/CalendarScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
@@ -34,17 +36,29 @@ const AuthStack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 const MainStack = createNativeStackNavigator();
 
+const TAB_ICONS: Record<string, { active: string; inactive: string }> = {
+  Home: { active: 'home', inactive: 'home-outline' },
+  Expenses: { active: 'wallet', inactive: 'wallet-outline' },
+  Borrowed: { active: 'arrow-down-circle', inactive: 'arrow-down-circle-outline' },
+  Lent: { active: 'arrow-up-circle', inactive: 'arrow-up-circle-outline' },
+  More: { active: 'grid', inactive: 'grid-outline' },
+};
+
 const MainTabs: React.FC = () => {
   const { colors } = useTheme();
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
+        tabBarIcon: ({ focused, color, size }) => {
+          const icon = TAB_ICONS[route.name] ?? { active: 'ellipse', inactive: 'ellipse-outline' };
+          return <Ionicons name={focused ? icon.active : icon.inactive} size={size} color={color} />;
+        },
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.textPrimary,
-      }}>
+      })}>
       <Tab.Screen name="Home" component={DashboardScreen} />
       <Tab.Screen name="Expenses" component={ExpensesScreen} />
       <Tab.Screen name="Borrowed" component={BorrowedScreen} />
@@ -56,15 +70,30 @@ const MainTabs: React.FC = () => {
 
 export const RootNavigator: React.FC = () => {
   const { isAuthenticated, isLocked } = useAuthStore();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+
+  const baseTheme = isDark ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...baseTheme,
+    colors: {
+      ...baseTheme.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.textPrimary,
+      border: colors.border,
+      notification: colors.primary,
+    },
+  };
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navTheme}>
       {!isAuthenticated ? (
         <AuthStack.Navigator screenOptions={{ headerShown: false }}>
           <AuthStack.Screen name="Login" component={LoginScreen} />
           <AuthStack.Screen name="Register" component={RegisterScreen} />
           <AuthStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+          <AuthStack.Screen name="ResetPassword" component={ResetPasswordScreen} />
         </AuthStack.Navigator>
       ) : isLocked ? (
         <BiometricLockScreen />
